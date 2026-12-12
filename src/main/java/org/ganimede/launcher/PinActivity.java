@@ -171,7 +171,7 @@ public class PinActivity extends Activity {
             if (!req.accept(extras)) { abandonWidget(); return; }
         } catch (RuntimeException expired) { abandonWidget(); return; }
         List<List<WidgetPages.Widget>> pages = layout.widgetPages();
-        Map<String, Integer> heights = Widgets.naturalHeightsDp(this, AppWidgetManager.getInstance(this), pages);
+        Map<String, Integer> heights = Widgets.naturalHeightsDp(this, pages);
         heights.put(String.valueOf(pendingWidget), Widgets.naturalHeightDp(this, info));
         layout.addStackWidget(0, String.valueOf(pendingWidget), heights, Widgets.panelCapacityDp(this));
         pendingWidget = -1;

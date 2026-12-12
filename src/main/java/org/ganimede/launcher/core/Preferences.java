@@ -122,7 +122,7 @@ public final class Preferences {
      * the Ganimede button's place (QuickButton.style moves it). A change in these needs no rebuild.
      */
     private static final Set<String> NOT_DRAWN = Set.of("summary_held", "summary_last", "summary_count", "icon_pack_loaded",
-            "return_to_settings", "pending_widget", "pending_widget_for", PENDING_MOVE_KEY, "stack", Backup.WEATHER, ButtonPlace.X, ButtonPlace.Y,
+            "return_to_settings", "pending_widget", "pending_widget_for", Pins.PENDING_KEY, PENDING_MOVE_KEY, "stack", Backup.WEATHER, ButtonPlace.X, ButtonPlace.Y,
             "fab_left", "fab_y");
 
     /** Whether a written setting changes what the home draws. Unknown keys do, so a forgotten one costs a rebuild, never a stale screen. */

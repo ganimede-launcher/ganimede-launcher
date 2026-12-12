@@ -7,6 +7,7 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ### Added
 - Search suggestions and photo search through the Ganimede Suggestions plugin.
+- Backup: widgets (Home folders and widget panel) and the Ganimede button image; after a restore, a list of the permissions to grant again.
 
 ### Changed
 - Release: the APK can be rebuilt from the source byte for byte, so F-Droid can publish the same signed APK as GitHub; F-Droid store pages in English and Italian.

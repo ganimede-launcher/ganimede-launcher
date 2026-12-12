@@ -4,7 +4,9 @@ import org.ganimede.launcher.core.SearchPlugin;
 
 import org.ganimede.launcher.core.AppList;
 import org.ganimede.launcher.core.IconSet;
+import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.PackageDiff;
+import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.Search;
 
 import android.app.Activity;
@@ -179,6 +181,8 @@ final class Apps {
     private String loadedFor;
     /** Pinned shortcuts' icons by "pkg|id", read once per load (two calls into the system each). */
     private final Map<String, Drawable> shortcutIcons = new HashMap<>();
+    /** The shortcuts ("pkg|id") shortcutIcon's last query did not find, Ganimede being allowed to ask: drawn grey (issue 274). */
+    private final Set<String> goneShortcuts = new HashSet<>();
 
     Apps(Context c, SharedPreferences prefs, Handler ui) {
         this.c = c.getApplicationContext(); // the Items outlive this Home (the list above): none of them may hold the activity
@@ -381,6 +385,7 @@ final class Apps {
             all = out;
             index(out);
             shortcutIcons.clear();
+            goneShortcuts.clear();
             // the e2e suite waits on "apps loaded" (12-folders-b)
             Log.i("Ganimede", "apps loaded " + out.size() + took);
             done.run();
@@ -476,6 +481,40 @@ final class Apps {
         }
     }
 
+    /** The ids of {@code pkg}'s shortcuts of these kinds (ShortcutQuery flags) the system has now; none when this isn't the Home app. */
+    static Set<String> shortcutIds(LauncherApps la, String pkg, int kinds) {
+        Set<String> ids = new HashSet<>();
+        try {
+            List<ShortcutInfo> l = la.getShortcuts(new LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(kinds), Process.myUserHandle());
+            if (l != null) for (ShortcutInfo s : l) ids.add(s.getId());
+        } catch (RuntimeException notHome) { /* only the Home app may read shortcuts */ }
+        return ids;
+    }
+
+    /** An app changed its shortcuts: its rows ask again at their next bind. */
+    void forgetShortcuts(String pkg) {
+        String prefix = pkg + "|";
+        shortcutIcons.keySet().removeIf(k -> k.startsWith(prefix));
+        goneShortcuts.removeIf(k -> k.startsWith(prefix));
+    }
+
+    /** Whether the row's shortcut was missing when its icon was asked for: the bind's own query, no call of its own (grey). */
+    boolean shortcutSeenGone(String entry) {
+        String[] p = Entry.shortcut(entry);
+        return p.length == 3 && goneShortcuts.contains(p[0] + "|" + p[1]);
+    }
+
+    /** A shortcut entry the system no longer has, asked now (the tap; issue 274); never while Ganimede may not read shortcuts. */
+    boolean shortcutGone(String entry) {
+        String[] p = Entry.shortcut(entry);
+        try {
+            if (p.length != 3 || !launcherApps.hasShortcutHostPermission()) return false;
+        } catch (RuntimeException locked) { return false; }
+        int known = LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
+                | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED;
+        return !Pins.unavailable(List.of(entry), Map.of(p[0], shortcutIds(launcherApps, p[0], known))).isEmpty();
+    }
+
     /** One pinned shortcut's icon, or null (asked again next time: Ganimede may not be the home app yet). */
     Drawable shortcutIcon(String pkg, String id) {
         String k = pkg + "|" + id;
@@ -486,7 +525,11 @@ final class Apps {
                     .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST
                             | LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
             List<ShortcutInfo> l = launcherApps.getShortcuts(q, Process.myUserHandle());
-            if (l != null && !l.isEmpty()) d = launcherApps.getShortcutIconDrawable(l.get(0), c.getResources().getDisplayMetrics().densityDpi);
+            if (l == null || l.isEmpty()) goneShortcuts.add(k);
+            else {
+                goneShortcuts.remove(k);
+                d = launcherApps.getShortcutIconDrawable(l.get(0), c.getResources().getDisplayMetrics().densityDpi);
+            }
         } catch (Exception e) {
             // Only the default home app may read shortcuts: a plain tile instead.
         }

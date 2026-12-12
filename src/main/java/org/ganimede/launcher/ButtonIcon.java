@@ -16,6 +16,7 @@ import android.media.ExifInterface;
 import android.net.Uri;
 import android.util.AtomicFile;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -100,19 +101,42 @@ final class ButtonIcon {
         new Canvas(round).drawCircle(SAVED_SIZE / 2f, SAVED_SIZE / 2f, SAVED_SIZE / 2f, paint);
         square.recycle();
 
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        if (!round.compress(Bitmap.CompressFormat.PNG, 100, png)) throw new IOException("could not encode image");
+        write(context, png.toByteArray(), round);
+    }
+
+    /** A backup's image (issue 274), already checked (Backup.buttonImage), saved as the picked one: decoded when first shown; null: none. */
+    static void restore(Context context, byte[] png) throws IOException {
+        if (png != null) write(context, png, null);
+        else synchronized (ButtonIcon.class) {
+            new AtomicFile(file(context)).delete();
+            custom = null;
+            loaded = false;
+        }
+    }
+
+    /** fab-icon.png's bytes, or null when this phone has none. */
+    static byte[] bytes(Context context) throws IOException {
+        File f = file(context);
+        return f.exists() ? java.nio.file.Files.readAllBytes(f.toPath()) : null;
+    }
+
+    /** Atomically replaces fab-icon.png with {@code png}; {@code decoded} is it as shown (null: decoded again from the file). */
+    private static void write(Context context, byte[] png, Bitmap decoded) throws IOException {
         AtomicFile file = new AtomicFile(file(context));
         FileOutputStream out = null;
         try {
             out = file.startWrite();
-            if (!round.compress(Bitmap.CompressFormat.PNG, 100, out)) throw new IOException("could not encode image");
+            out.write(png);
             file.finishWrite(out);
-        } catch (IOException | RuntimeException | OutOfMemoryError e) {
+        } catch (IOException | RuntimeException e) {
             if (out != null) file.failWrite(out);
             throw e;
         }
         synchronized (ButtonIcon.class) { // a late decode of the old file must not overwrite this
-            custom = round;
-            loaded = true;
+            custom = decoded;
+            loaded = decoded != null;
         }
     }
 

@@ -15,8 +15,10 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.LinearLayout;
 
 import org.ganimede.launcher.core.Access;
+import org.ganimede.launcher.core.Permissions;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -60,19 +62,19 @@ final class SettingsPerms {
         return kit.activity().checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
     }
 
-    static final String HOME = "Default home app", NOTIFICATIONS = "Notification access", LOCK = "Accessibility (Quick Lock and button actions)",
-            CONTACTS = "Contacts", POST = "Notifications permission",
-            LOCK_WHY = "Only for system actions: lock, screenshot, recent apps, power menu, notifications and quick settings. It doesn't read the screen.";
+    static final String LOCK_WHY = "Only for system actions: lock, screenshot, recent apps, power menu, notifications and quick settings. It doesn't read the screen.";
 
-    /** Titles, as the Privacy page shows them, of the important things that are switched on but not allowed. */
+    /** Titles, as the Privacy page shows them, of the important things that are switched on but not allowed (Permissions). */
     List<String> missing() {
+        Set<String> allowed = new HashSet<>();
+        if (isHome()) allowed.add(Permissions.HOME);
+        if (notifAllowed()) allowed.add(Permissions.NOTIFICATIONS);
+        if (lockAllowed()) allowed.add(Permissions.LOCK);
+        if (granted(Manifest.permission.READ_CONTACTS)) allowed.add(Permissions.CONTACTS);
+        if (Build.VERSION.SDK_INT >= 33 && granted(Manifest.permission.POST_NOTIFICATIONS)) allowed.add(Permissions.POST);
+        if (granted(Manifest.permission.READ_CALENDAR)) allowed.add(Permissions.CALENDAR);
         List<String> names = new ArrayList<>();
-        if (!isHome()) names.add(kit.ui.tr(HOME));
-        if (!notifAllowed()) names.add(kit.ui.tr(NOTIFICATIONS));
-        if (kit.prefs().getBoolean("quick_lock", false) && !lockAllowed()) names.add(kit.ui.tr(LOCK));
-        if (kit.prefs().getBoolean("contacts_search", false) && !granted(Manifest.permission.READ_CONTACTS)) names.add(kit.ui.tr(CONTACTS));
-        if (Build.VERSION.SDK_INT >= 33 && !kit.prefs().getStringSet("breaker_apps", Set.of()).isEmpty()
-                && !granted(Manifest.permission.POST_NOTIFICATIONS)) names.add(kit.ui.tr(POST));
+        for (String title : Permissions.missing(kit.prefs().getAll(), allowed, Build.VERSION.SDK_INT)) names.add(kit.ui.tr(title));
         return names;
     }
 
@@ -160,8 +162,8 @@ final class SettingsPerms {
     }
 
     /** The two rows every setup page shows; why: what it is for, on that page. */
-    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr(HOME), kit.ui.tr(why), this::fixHome).setId(R.id.settings_permission_home); }
-    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr(NOTIFICATIONS), kit.ui.tr(why), this::fixNotif).setId(R.id.settings_permission_notifications); }
+    void homeRow(LinearLayout c, String why) { kit.perm(c, isHome(), kit.ui.tr(Permissions.HOME), kit.ui.tr(why), this::fixHome).setId(R.id.settings_permission_home); }
+    void notifRow(LinearLayout c, String why) { kit.perm(c, notifAllowed(), kit.ui.tr(Permissions.NOTIFICATIONS), kit.ui.tr(why), this::fixNotif).setId(R.id.settings_permission_notifications); }
 
     void fixLock() { explain(Kind.LOCK, null); }
 

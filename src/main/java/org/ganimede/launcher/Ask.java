@@ -55,8 +55,13 @@ final class Ask {
     }
 
     Ask setMessage(CharSequence message) {
+        return setMessage(R.id.ask_message, message);
+    }
+
+    /** The message, as the view {@code id}. */
+    Ask setMessage(int id, CharSequence message) {
         TextView m = ui.plain(15, false, ui.pal().subText);
-        m.setId(R.id.ask_message);
+        m.setId(id);
         m.setText(message);
         m.setLineSpacing(0, 1.2f);
         m.setPadding(ui.dp(24), 0, ui.dp(24), ui.dp(8));

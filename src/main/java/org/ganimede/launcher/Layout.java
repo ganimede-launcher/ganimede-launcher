@@ -18,6 +18,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -71,7 +72,7 @@ final class Layout {
     }
 
     /** Every shortcut entry we keep: favourites, folders and the gesture/button actions. */
-    private List<String> pinnable() {
+    List<String> pinnable() {
         List<String> all = new ArrayList<>(favourites());
         Map<String, ?> stored = prefs.getAll(); // once: the folders and the actions
         for (String id : folderIds(stored)) all.addAll(folderApps(id));
@@ -81,19 +82,32 @@ final class Layout {
         return all;
     }
 
-    /** Tells Android which shortcuts we keep (pinned ones outlive the app retiring them), for the packages that changed. */
-    private void pinShortcuts(List<String> before) {
+    /**
+     * Tells Android which shortcuts we keep (pinned ones outlive the app retiring them), for the packages that changed; returns
+     * whether each pin succeeded, by package, or null when Ganimede is not the Home app (only it may pin).
+     */
+    private Map<String, Boolean> pinShortcuts(List<String> before) {
         LauncherApps la = c.getSystemService(LauncherApps.class);
-        if (!la.hasShortcutHostPermission()) return; // not the home app
+        if (!la.hasShortcutHostPermission()) return null;
         List<String> all = pinnable();
+        Map<String, List<String>> sets = Pins.repin(all);
+        Map<String, Boolean> pinned = new HashMap<>();
         for (String pkg : Pins.changed(before, all)) {
             if (pkg.equals(c.getPackageName())) continue;
             try {
-                la.pinShortcuts(pkg, Pins.ids(all, pkg), Process.myUserHandle());
+                la.pinShortcuts(pkg, sets.getOrDefault(pkg, List.of()), Process.myUserHandle());
+                pinned.put(pkg, true);
             } catch (IllegalStateException | SecurityException e) {
-                // Lost the home role meanwhile: the entry still opens while the app offers the shortcut.
+                pinned.put(pkg, false); // lost the Home role meanwhile: the entry still opens while the app offers the shortcut
             }
         }
+        return pinned;
+    }
+
+    /** After a restore (issue 274): every kept shortcut pinned again, as from nothing. Returns whether every pin succeeded. */
+    boolean repin() {
+        Map<String, Boolean> pinned = pinShortcuts(List.of());
+        return pinned != null && Pins.allPinned(pinned);
     }
 
     private List<String> lines(String key) {

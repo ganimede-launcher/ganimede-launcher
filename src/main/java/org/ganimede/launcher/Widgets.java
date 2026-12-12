@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.function.BiPredicate;
+import java.util.function.IntFunction;
 import java.util.concurrent.Executors;
 
 /** App-widget hosting, picking and binding for the widget panel and pop-up folders. */
@@ -141,6 +142,8 @@ final class Widgets {
     private View view(String stored, int chosenHeightDp, boolean panel, int capacityDp, int availableWidth) {
         int id = WidgetPages.appWidgetId(stored);
         if (id < 0) return null;
+        String waiting = RestoredWidgets.waiting(ui.prefs).get(id);
+        if (waiting != null) return placeholder(id, waiting, chosenHeightDp, panel, capacityDp);
         AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
         String key = String.valueOf(id);
         if (info == null) { views.remove(key); return null; }
@@ -165,13 +168,61 @@ final class Widgets {
         return v;
     }
 
+    /** The placeholders' providers, read for the current pass of the main thread (see placeholder). */
+    private IntFunction<AppWidgetProviderInfo> restored;
+
+    /**
+     * A restored widget waiting for Android's bind window or its own setup (issue 274, point 3): its name and "Tap to set up" in
+     * a placeholder's outline, at its height; a tap starts what it waits for, nothing outside Ganimede opens before.
+     */
+    private View placeholder(int id, String provider, int chosenHeightDp, boolean panel, int capacityDp) {
+        if (restored == null) { // once per rebuild: every placeholder drawn in this pass of the main thread shares it
+            restored = RestoredWidgets.infos(a);
+            handler.post(() -> restored = null);
+        }
+        AppWidgetProviderInfo info = restored.apply(id);
+        LinearLayout box = new LinearLayout(a);
+        box.setId(R.id.widget_restore_placeholder);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackground(Placeholder.outline(a, ui.fg));
+        TextView name = ui.text(16, true), hint = ui.text(14, false);
+        name.setText(info == null ? provider : info.loadLabel(a.getPackageManager()));
+        hint.setText(ui.tr("Tap to set up"));
+        box.addView(name);
+        box.addView(hint);
+        box.setOnClickListener(v -> setUp(id));
+        int h = WidgetPages.shownHeight(chosenHeightDp > 0 ? chosenHeightDp : info == null ? 1 : naturalHeightDp(a, info), capacityDp);
+        box.setLayoutParams(panel ? new FrameLayout.LayoutParams(-1, ui.dp(h), Gravity.TOP | Gravity.CENTER_HORIZONTAL)
+                : new LinearLayout.LayoutParams(-1, ui.dp(h)));
+        return box;
+    }
+
+    /** A restored widget's placeholder was tapped: Android's bind window if it is not bound yet, then its own setup. */
+    private void setUp(int id) {
+        String provider = RestoredWidgets.waiting(ui.prefs).get(id);
+        AppWidgetProviderInfo info = provider == null ? null : RestoredWidgets.installed(a, provider); // only one the system lists (point 7)
+        if (info == null) { Ui.cantOpen(a); return; }
+        pending = id;
+        ui.prefs.edit().putInt("pending_widget", id).apply(); // survives Android recreating the home meanwhile
+        if (awm.getAppWidgetInfo(id) != null) configure(id); else bindPending(info);
+    }
+
+    /** The first start after a restore Android refused a bind for: its window, once (point 3); the rest wait for a tap. */
+    void bindRestored() {
+        if (!ui.prefs.getBoolean(RestoredWidgets.ASK_KEY, false)) return;
+        ui.prefs.edit().remove(RestoredWidgets.ASK_KEY).apply();
+        int refused = RestoredWidgets.bind(a, ui.prefs);
+        if (refused >= 0) setUp(refused);
+    }
+
     /** The natural height in dp of every widget in the pages whose provider is still installed. */
-    static Map<String, Integer> naturalHeightsDp(Context context, AppWidgetManager manager,
-                                                 List<List<WidgetPages.Widget>> pages) {
+    static Map<String, Integer> naturalHeightsDp(Context context, List<List<WidgetPages.Widget>> pages) {
         Map<String, Integer> heights = new HashMap<>();
+        IntFunction<AppWidgetProviderInfo> infos = RestoredWidgets.infos(context);
         for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget widget : page) {
             int widgetId = WidgetPages.appWidgetId(widget.id);
-            AppWidgetProviderInfo info = widgetId < 0 ? null : manager.getAppWidgetInfo(widgetId);
+            AppWidgetProviderInfo info = widgetId < 0 ? null : infos.apply(widgetId); // a placeholder's too
             if (info != null) heights.put(widget.id, naturalHeightDp(context, info));
         }
         return heights;
@@ -255,6 +306,7 @@ final class Widgets {
         int id = WidgetPages.appWidgetId(stored);
         if (id < 0 || stack().stream().anyMatch(s -> WidgetPages.appWidgetId(s) == id)) return;
         views.remove(String.valueOf(id));
+        RestoredWidgets.done(ui.prefs, id); // a placeholder taken away waits no more
         host.deleteAppWidgetId(id);
     }
 
@@ -333,6 +385,11 @@ final class Widgets {
         pending = host.allocateAppWidgetId();
         // Survives Android recreating the home while the permission or setup screen is open.
         ui.prefs.edit().putInt("pending_widget", pending).putString("pending_widget_for", target).apply();
+        bindPending(info);
+    }
+
+    /** Binds the pending id to {@code info}, through Android's window when it asks the person, then sets it up. */
+    private void bindPending(AppWidgetProviderInfo info) {
         try {
             if (awm.bindAppWidgetIdIfAllowed(pending, info.getProfile(), info.provider, null)) {
                 configure(pending);
@@ -343,11 +400,16 @@ final class Widgets {
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.getProfile()), REQ_BIND);
         } catch (RuntimeException e) { // its app just went away, or this phone has no screen to allow it: the id is freed
-            host.deleteAppWidgetId(pending);
-            pending = -1;
-            ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
+            drop();
             Ui.cantOpen(a);
         }
+    }
+
+    /** The pending widget is not added: its id is freed, unless it is a restored one, which keeps waiting as a placeholder. */
+    private void drop() {
+        if (!RestoredWidgets.waiting(ui.prefs).containsKey(pending)) host.deleteAppWidgetId(pending);
+        pending = -1;
+        ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
     }
 
     private void configure(int id) {
@@ -385,9 +447,14 @@ final class Widgets {
         pending = -1;
         target = ui.prefs.getString("pending_widget_for", target);
         ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
+        if (RestoredWidgets.done(ui.prefs, id)) { // a restored widget, already in its place: allowed now, the rest may bind too
+            RestoredWidgets.bind(a, ui.prefs);
+            refresh.run();
+            return;
+        }
         if (WidgetPages.isStack(target)) {
             List<List<WidgetPages.Widget>> pages = layout.widgetPages();
-            Map<String, Integer> heights = naturalHeightsDp(a, awm, pages);
+            Map<String, Integer> heights = naturalHeightsDp(a, pages);
             AppWidgetProviderInfo info = awm.getAppWidgetInfo(id);
             if (info != null) heights.put(String.valueOf(id), naturalHeightDp(a, info));
             layout.addStackWidget(Math.max(0, WidgetPages.pageOf(target)), String.valueOf(id), heights,
@@ -414,7 +481,14 @@ final class Widgets {
         if (req != REQ_BIND && req != REQ_CONF) return;
         if (pending < 0) pending = ui.prefs.getInt("pending_widget", -1); // the home was recreated meanwhile
         if (pending < 0) return;
-        if (res != Activity.RESULT_OK) { host.deleteAppWidgetId(pending); pending = -1; ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply(); return; }
+        if (res != Activity.RESULT_OK) { drop(); return; }
+        if (req == REQ_BIND && RestoredWidgets.waiting(ui.prefs).containsKey(pending)) { // a restored one: its setup waits for a tap
+            pending = -1;
+            ui.prefs.edit().remove("pending_widget").remove("pending_widget_for").apply();
+            RestoredWidgets.bind(a, ui.prefs); // it, and the rest if "always" was ticked
+            refresh.run();
+            return;
+        }
         if (req == REQ_BIND) configure(pending); else add(pending);
     }
 }

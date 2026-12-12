@@ -45,4 +45,12 @@ public final class SettingsOpen {
     }
 
     private SettingsOpen() { }
+
+    /**
+     * Where a restore ends (issue 274): null, the settings page showing now built again; on a wizard step ({@code step} >= 0),
+     * the whole setup, so the home-app step, or the wizard's end when Ganimede is the Home app already.
+     */
+    public static String afterRestore(int step, boolean home) {
+        return step < 0 ? null : home ? "W_DONE" : "W_HOME";
+    }
 }

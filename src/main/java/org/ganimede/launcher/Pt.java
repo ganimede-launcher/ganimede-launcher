@@ -69,6 +69,8 @@ final class Pt {
         pt("Pin shortcut", "Fixar atalho");
         pt("This shortcut can't be opened", "Não é possível abrir este atalho");
         pt("This shortcut is no longer available", "Este atalho não está mais disponível");
+        pt("This shortcut is no longer available. Pin it again from its app.", "Este atalho não está mais disponível. Fixe-o de novo pelo app dele.");
+        pt("Tap to set up", "Toque para configurar");
         pt("Remove", "Remover");
         pt("Cancel", "Cancelar");
         pt("Save", "Salvar");
@@ -684,8 +686,8 @@ final class Pt {
                 "Nenhum app oculto. Toque e mantenha pressionado um app e escolha Ocultar. A pesquisa ainda encontra apps ocultos.");
 
         // Backup & restore
-        pt("Saves favourites, folders, names, hidden apps and settings to a file. Widgets and pinned shortcuts must be added again by hand.",
-                "Salva favoritos, pastas, nomes, apps ocultos e configurações em um arquivo. Widgets e atalhos fixados precisam ser adicionados de novo manualmente.");
+        pt("Saves favourites, folders, names, hidden apps, settings, widgets and the button's image to a file. The wallpaper is not in the backup and must be set again by hand.",
+                "Salva favoritos, pastas, nomes, apps ocultos, configurações, widgets e a imagem do botão em um arquivo. O papel de parede não está no backup e precisa ser colocado de novo manualmente.");
         pt("Create backup", "Criar backup");
         pt("Restore a backup", "Restaurar um backup");
         pt("Replaces your current setup", "Substitui a configuração atual");
@@ -697,6 +699,9 @@ final class Pt {
         pt("This replaces your current setup and can't be undone.", "Isso substitui a configuração atual e não pode ser desfeito.");
         pt("Restore", "Restaurar");
         pt("Backup restored", "Backup restaurado");
+        pt("To allow again: %s", "Para permitir de novo: %s");
+        pt("%d widget not restored", "%d widget não restaurado");
+        pt("%d widgets not restored", "%d widgets não restaurados");
         pt("That file isn't a Ganimede backup", "Esse arquivo não é um backup do Ganimede");
 
         // Language and about

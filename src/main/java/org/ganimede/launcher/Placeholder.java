@@ -26,9 +26,15 @@ final class Placeholder extends TextView {
         setTextColor(fg);
         setTypeface(Typeface.create(face, Typeface.NORMAL));
         if (light) setShadowLayer(5 * dp, 0, dp, 0x66000000); else setShadowLayer(0, 0, 0, 0);
+        setBackground(outline(getContext(), fg));
+    }
+
+    /** The dashed outline round a placeholder's box, in {@code fg}: also a restored widget's waiting for its setup (issue 274). */
+    static GradientDrawable outline(Context c, int fg) {
+        float dp = c.getResources().getDisplayMetrics().density;
         GradientDrawable outline = new GradientDrawable();
         outline.setCornerRadius(8 * dp);
         outline.setStroke(Math.round(1.5f * dp), Colors.alpha(fg, 0x66), Math.round(6 * dp), Math.round(4 * dp));
-        setBackground(outline);
+        return outline;
     }
 }

@@ -84,6 +84,16 @@ public final class WidgetPages {
         return String.join("|", savedPages);
     }
 
+    /** The stored widgets with each id turned into what {@code to} answers (null: left out), pages, order and heights kept. */
+    public static String mapIds(String stored, java.util.function.Function<String, String> to) {
+        List<List<Widget>> pages = parse(stored);
+        for (List<Widget> page : pages) page.replaceAll(w -> {
+            String id = to.apply(w.id);
+            return id == null ? null : new Widget(id, w.height);
+        });
+        return serialize(pages);
+    }
+
     /** The app widget id of a stored widget ("id" or "id:height"), or -1 when the text isn't one. */
     public static int appWidgetId(String stored) {
         if (stored == null) return -1;
@@ -178,8 +188,13 @@ public final class WidgetPages {
 
     /** The widgets whose id is in {@code present}, in order; a page left empty goes. */
     public static List<List<Widget>> keepOnly(List<List<Widget>> pages, Set<String> present) {
+        return keepOnly(pages, present, Set.of());
+    }
+
+    /** The same, keeping too the restored widgets still {@code waiting} for their bind or setup (issue 274): placeholders, not gone. */
+    public static List<List<Widget>> keepOnly(List<List<Widget>> pages, Set<String> present, Set<Integer> waiting) {
         List<List<Widget>> out = copy(pages);
-        for (List<Widget> page : out) page.removeIf(widget -> !present.contains(widget.id));
+        for (List<Widget> page : out) page.removeIf(widget -> !present.contains(widget.id) && !waiting.contains(appWidgetId(widget.id)));
         out.removeIf(List::isEmpty);
         return out;
     }

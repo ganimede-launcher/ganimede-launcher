@@ -334,8 +334,8 @@ final class ItSettings {
                 "Nessuna app nascosta. Tieni premuta un'app e scegli Nascondi. La ricerca la trova comunque.");
 
         // Backup & restore
-        it("Saves favourites, folders, names, hidden apps and settings to a file. Widgets and pinned shortcuts must be added again by hand.",
-                "Salva preferiti, cartelle, nomi, app nascoste e impostazioni in un file. Widget e scorciatoie fissate vanno rimessi a mano.");
+        it("Saves favourites, folders, names, hidden apps, settings, widgets and the button's image to a file. The wallpaper is not in the backup and must be set again by hand.",
+                "Salva preferiti, cartelle, nomi, app nascoste, impostazioni, widget e l'immagine del pulsante in un file. Lo sfondo non è nel backup e va rimesso a mano.");
         it("Create backup", "Crea un backup");
         it("Restore a backup", "Ripristina un backup");
         it("Replaces your current setup", "Sostituisce la configurazione attuale");
@@ -347,6 +347,9 @@ final class ItSettings {
         it("This replaces your current setup and can't be undone.", "Sostituisce la configurazione attuale e non si può annullare.");
         it("Restore", "Ripristina");
         it("Backup restored", "Backup ripristinato");
+        it("To allow again: %s", "Da consentire di nuovo: %s");
+        it("%d widget not restored", "%d widget non ripristinato");
+        it("%d widgets not restored", "%d widget non ripristinati");
         it("That file isn't a Ganimede backup", "Quel file non è un backup di Ganimede");
 
         // Language and about

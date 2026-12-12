@@ -193,8 +193,8 @@ final class WidgetPanel {
         pagesRow.addView(dismiss, new LinearLayout.LayoutParams(screenWidth, -1));
 
         List<List<WidgetPages.Widget>> saved = layout.widgetPages();
-        naturalHeights = Widgets.naturalHeightsDp(ui.a, android.appwidget.AppWidgetManager.getInstance(ui.a), saved);
-        List<List<WidgetPages.Widget>> present = WidgetPages.keepOnly(saved, naturalHeights.keySet());
+        naturalHeights = Widgets.naturalHeightsDp(ui.a, saved);
+        List<List<WidgetPages.Widget>> present = WidgetPages.keepOnly(saved, naturalHeights.keySet(), RestoredWidgets.waiting(ui.prefs).keySet());
         if (!WidgetPages.serialize(saved).equals(WidgetPages.serialize(present))) {
             layout.saveWidgetPages(present);
             saved = present;

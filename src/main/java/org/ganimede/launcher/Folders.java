@@ -13,7 +13,6 @@ import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.WidgetPages;
 
 import android.app.Dialog;
-import android.appwidget.AppWidgetManager;
 import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -690,14 +689,14 @@ final class Folders {
 
     /** The dp each of these stored widgets still bound takes, by id, in order: its chosen height, else its natural one. */
     private static Map<String, Integer> heightsDp(Ui ui, List<List<WidgetPages.Widget>> pages) {
-        Map<String, Integer> natural = Widgets.naturalHeightsDp(ui.a, AppWidgetManager.getInstance(ui.a), pages), out = new LinkedHashMap<>();
+        Map<String, Integer> natural = Widgets.naturalHeightsDp(ui.a, pages), out = new LinkedHashMap<>();
         for (List<WidgetPages.Widget> page : pages) for (WidgetPages.Widget w : page) if (natural.containsKey(w.id)) out.put(w.id, WidgetPages.heightOf(w, natural));
         return out;
     }
 
     /** The natural height in dp of each of these stored folder widgets still bound, by id. */
     private static Map<String, Integer> naturalDp(Ui ui, List<String> stored) {
-        return Widgets.naturalHeightsDp(ui.a, AppWidgetManager.getInstance(ui.a), List.of(FolderOrder.widgets(stored)));
+        return Widgets.naturalHeightsDp(ui.a, List.of(FolderOrder.widgets(stored)));
     }
 
     /** The window's height and the part of it between the bars, which the pop-up's window (fitsSystemWindows) keeps its card in. */

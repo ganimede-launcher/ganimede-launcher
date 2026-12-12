@@ -69,6 +69,8 @@ final class Fr {
         fr("Pin shortcut", "Épingler le raccourci");
         fr("This shortcut can't be opened", "Ce raccourci ne peut pas être ouvert");
         fr("This shortcut is no longer available", "Ce raccourci n'est plus disponible");
+        fr("This shortcut is no longer available. Pin it again from its app.", "Ce raccourci n'est plus disponible. Épinglez-le à nouveau depuis son appli.");
+        fr("Tap to set up", "Touchez pour configurer");
         fr("Remove", "Retirer");
         fr("Cancel", "Annuler");
         fr("Save", "Enregistrer");
@@ -687,8 +689,8 @@ final class Fr {
                 "Aucune appli masquée. Appuyez longuement sur une appli et choisissez Masquer. La recherche la trouve quand même.");
 
         // Backup & restore
-        fr("Saves favourites, folders, names, hidden apps and settings to a file. Widgets and pinned shortcuts must be added again by hand.",
-                "Enregistre les favoris, dossiers, noms, applis masquées et paramètres dans un fichier. Les widgets et raccourcis épinglés doivent être rajoutés à la main.");
+        fr("Saves favourites, folders, names, hidden apps, settings, widgets and the button's image to a file. The wallpaper is not in the backup and must be set again by hand.",
+                "Enregistre les favoris, dossiers, noms, applis masquées, paramètres, widgets et l'image du bouton dans un fichier. Le fond d'écran n'est pas dans la sauvegarde et doit être remis à la main.");
         fr("Create backup", "Créer une sauvegarde");
         fr("Restore a backup", "Restaurer une sauvegarde");
         fr("Replaces your current setup", "Remplace votre configuration actuelle");
@@ -701,6 +703,9 @@ final class Fr {
                 "Cela remplace votre configuration actuelle et ne peut pas être annulé.");
         fr("Restore", "Restaurer");
         fr("Backup restored", "Sauvegarde restaurée");
+        fr("To allow again: %s", "À autoriser de nouveau : %s");
+        fr("%d widget not restored", "%d widget non restauré");
+        fr("%d widgets not restored", "%d widgets non restaurés");
         fr("That file isn't a Ganimede backup", "Ce fichier n'est pas une sauvegarde Ganimede");
 
         // Language and about

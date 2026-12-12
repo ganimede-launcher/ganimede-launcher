@@ -127,6 +127,8 @@ final class T {
         it("Pin shortcut", "Fissa scorciatoia");
         it("This shortcut can't be opened", "Questa scorciatoia non si può aprire");
         it("This shortcut is no longer available", "Questa scorciatoia non è più disponibile");
+        it("This shortcut is no longer available. Pin it again from its app.", "Questa scorciatoia non è più disponibile. Fissala di nuovo dalla sua app.");
+        it("Tap to set up", "Tocca per configurare");
         it("Remove", "Rimuovi");
         it("Cancel", "Annulla");
         it("Save", "Salva");

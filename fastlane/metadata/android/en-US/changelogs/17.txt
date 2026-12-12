@@ -1,2 +1,3 @@
 Hello F-Droid
 Search suggestions and photo search through the Ganimede Suggestions plugin.
+Backups now include widgets and the Ganimede button image, and list the permissions to grant again.

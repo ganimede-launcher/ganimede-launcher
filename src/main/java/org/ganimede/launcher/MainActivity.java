@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.AppPrefs;
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Entry;
+import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.HomeRefresh;
@@ -23,6 +24,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.Build;
@@ -127,6 +129,13 @@ public class MainActivity extends Activity implements Actions.Home {
         @Override public void onPackagesUnavailable(String[] p, UserHandle u, boolean r) { for (String s : p) IconPacks.forget(s); loadAppsSoon(); }
         @Override public void onPackagesSuspended(String[] p, UserHandle u) { loadAppsSoon(); }
         @Override public void onPackagesUnsuspended(String[] p, UserHandle u) { loadAppsSoon(); }
+        // an app offered or withdrew shortcuts: its drawn rows ask again, grey or in colour (issue 274)
+        @Override public void onShortcutsChanged(String p, List<ShortcutInfo> s, UserHandle u) {
+            if (!u.equals(android.os.Process.myUserHandle())) return;
+            apps.forgetShortcuts(p);
+            // by the entries kept, not by the cache: a whole app read empties it without drawing the column again
+            if (Pins.packages(layout.pinnable()).contains(p)) refreshAll();
+        }
     };
     /** An app gone for good: its use count and name are not kept (an update, which also reports a removal, leaves the package installed). */
     private void forgetApp(String pkg, UserHandle u) {
@@ -334,6 +343,10 @@ public class MainActivity extends Activity implements Actions.Home {
         if (!Ui.notifAllowed(this)) VoicePlayer.sweep(this, null, 0); // access was switched off while the home wasn't running
         if (notificationsStale) { notificationsStale = false; refreshNotifications(); }
         widgets.start();
+        widgets.bindRestored();
+        // a restore's shortcuts (issue 274): the wait goes only once every pin succeeded, else the next start tries again
+        if (prefs.contains(Pins.PENDING_KEY) && Pins.dueAtStart(prefs.getAll(), getSystemService(LauncherApps.class).hasShortcutHostPermission())
+                && layout.repin()) prefs.edit().remove(Pins.PENDING_KEY).apply();
     }
 
     /** Issue 256: the Home's content waits, invisible, for its window to be on screen (veil, reveal). */

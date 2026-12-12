@@ -246,6 +246,13 @@
     <item type="id" name="shortcut_name" />
     <item type="id" name="settings_backup_create" />
     <item type="id" name="settings_backup_restore" />
+    <!-- Issue 274: the Backup page's text, the list of accesses to allow again after a restore, a restored widget to set up. -->
+    <item type="id" name="settings_backup_about" />
+    <item type="id" name="restore_missing" />
+    <item type="id" name="widget_restore_placeholder" />
+    <!-- Issue 274: a pinned shortcut's row on the Home (as favourite_row for an app), the message of one no longer available. -->
+    <item type="id" name="shortcut_row" />
+    <item type="id" name="shortcut_unavailable" />
     <item type="id" name="settings_wizard_restart" />
     <item type="id" name="settings_hidden_none" />
     <item type="id" name="settings_permission_calendar" />

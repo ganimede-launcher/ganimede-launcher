@@ -69,6 +69,8 @@ final class Es {
         es("Pin shortcut", "Fijar acceso directo");
         es("This shortcut can't be opened", "Este acceso directo no se puede abrir");
         es("This shortcut is no longer available", "Este acceso directo ya no está disponible");
+        es("This shortcut is no longer available. Pin it again from its app.", "Este acceso directo ya no está disponible. Fíjalo de nuevo desde su aplicación.");
+        es("Tap to set up", "Toca para configurar");
         es("Remove", "Quitar");
         es("Cancel", "Cancelar");
         es("Save", "Guardar");
@@ -686,8 +688,8 @@ final class Es {
                 "No hay aplicaciones ocultas. Mantén pulsada una aplicación y elige Ocultar. La búsqueda las sigue encontrando.");
 
         // Backup & restore
-        es("Saves favourites, folders, names, hidden apps and settings to a file. Widgets and pinned shortcuts must be added again by hand.",
-                "Guarda favoritos, carpetas, nombres, aplicaciones ocultas y ajustes en un archivo. Los widgets y los accesos directos fijados hay que volver a añadirlos a mano.");
+        es("Saves favourites, folders, names, hidden apps, settings, widgets and the button's image to a file. The wallpaper is not in the backup and must be set again by hand.",
+                "Guarda favoritos, carpetas, nombres, aplicaciones ocultas, ajustes, widgets y la imagen del botón en un archivo. El fondo de pantalla no está en la copia y hay que volver a ponerlo a mano.");
         es("Create backup", "Crear copia de seguridad");
         es("Restore a backup", "Restaurar una copia de seguridad");
         es("Replaces your current setup", "Sustituye tu configuración actual");
@@ -699,6 +701,9 @@ final class Es {
         es("This replaces your current setup and can't be undone.", "Se sustituirá tu configuración actual y no se puede deshacer.");
         es("Restore", "Restaurar");
         es("Backup restored", "Copia de seguridad restaurada");
+        es("To allow again: %s", "Por permitir de nuevo: %s");
+        es("%d widget not restored", "%d widget no restaurado");
+        es("%d widgets not restored", "%d widgets no restaurados");
         es("That file isn't a Ganimede backup", "Ese archivo no es una copia de seguridad de Ganimede");
 
         // Language and about

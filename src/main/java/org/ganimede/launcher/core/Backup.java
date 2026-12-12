@@ -1,6 +1,7 @@
 package org.ganimede.launcher.core;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -10,6 +11,13 @@ import java.util.Set;
 /** Which settings a backup file or a pasted theme may bring back, and the values that are safe to keep. */
 public final class Backup {
     public static final String WEATHER = "wx"; // the stored weather, never backed up
+    /** The panel's widgets in a file: "stack" with each id as its provider (issue 274); never on the phone itself. */
+    public static final String PANEL_WIDGETS = "panel_widgets";
+    /** How many widgets the file could not hold (another profile's, or gone), said at the end of the restore. */
+    public static final String WIDGETS_LEFT_OUT = "widgets_left_out";
+    /** The file's widgets and the button's image (issue 274, point 6): past these the file is refused whole, the image alone. */
+    private static final int MAX_WIDGETS = 64, MAX_PROVIDER = 256, MAX_HEIGHT_DP = 4000, MAX_IMAGE_BYTES = 256 * 1024, MAX_IMAGE_SIDE = 512;
+    private static final java.util.regex.Pattern WIDGET = java.util.regex.Pattern.compile("([\\w.]+/[\\w.$]+)(?::(\\d{1,4}))?");
     /** Numbers the home screen sizes things by: a value outside these could crash it or exhaust memory. */
     private static final Map<String, int[]> RANGES = new HashMap<>();
     /** The type each restorable setting is read as ("s" text, "b" switch, "i" number, "f", "l", "set"). */
@@ -20,6 +28,7 @@ public final class Backup {
         String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "blur_home", "blur", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
+        RANGES.put(WIDGETS_LEFT_OUT, new int[]{0, MAX_WIDGETS});
         RANGES.put(WidgetPages.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(EventList.ALPHA_KEY, new int[]{0, 100});
         RANGES.put(MediaLayout.ALPHA_KEY, new int[]{0, 100});
@@ -47,7 +56,7 @@ public final class Backup {
         RANGES.put(IconLook.SIZE_KEY, new int[]{Bricks.ICON_MIN, Bricks.ICON_MAX});
         RANGES.put(ButtonSize.KEY, new int[]{ButtonSize.MIN, ButtonSize.MAX});
         String[] t = {
-            "fav", "s", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
+            "fav", "s", PANEL_WIDGETS, "s", WIDGETS_LEFT_OUT, "i", "hidden", "set", "unsuggested", "set", "custom_shortcuts", "s",
             "clock_style", "s", "clock24", "b", "font", "s", "text_color", "s", "accent", "i", "icon_shape", "s", "themed_shape", "s",
             FolderLook.BACKGROUND_KEY, "i", FolderLook.ALPHA_KEY, "i", FolderLook.COLUMNS_KEY, "i", FolderLook.ICON_KEY, "i",
             FolderLook.LABEL_KEY, "i", FolderLook.ROWS_KEY, "i",
@@ -197,6 +206,111 @@ public final class Backup {
         for (List<String> f : folders)
             if (f != null) for (String entry : f) { int id = WidgetPages.appWidgetId(entry); if (id >= 0) ids.add(id); }
         return ids;
+    }
+
+    /** Stored widgets ("id[:height]", "," and "|") with each id as its provider; an id without one (work profile, gone) left out. */
+    public static String widgetsToFile(String stored, Map<Integer, String> providers) {
+        return WidgetPages.mapIds(stored, id -> providers.get(WidgetPages.appWidgetId(id)));
+    }
+
+    /** How many of the stored widgets {@link #widgetsToFile} leaves out: no provider here (work profile, gone). */
+    public static int leftOut(String stored, Map<Integer, String> providers) {
+        int out = 0;
+        for (String id : WidgetPages.ids(WidgetPages.parse(stored))) if (!providers.containsKey(WidgetPages.appWidgetId(id))) out++;
+        return out;
+    }
+
+    /** The "id:provider" lines of the widgets still waiting whose id the kept {@code stack} holds, in their order. */
+    public static String stillWaiting(String waiting, String stack) {
+        Set<String> kept = new HashSet<>(WidgetPages.ids(WidgetPages.parse(stack)));
+        List<String> out = new ArrayList<>();
+        for (String line : waiting.split("\n")) if (!line.isEmpty() && kept.contains(String.valueOf(WidgetPages.appWidgetId(line)))) out.add(line);
+        return String.join("\n", out);
+    }
+
+    /** A file's widgets with each provider, in order, as the id bound for it; an id below 0 (not bound) leaves it out. */
+    public static String widgetsFromFile(String fromFile, List<Integer> ids) {
+        java.util.Iterator<Integer> next = ids.iterator();
+        return WidgetPages.mapIds(fromFile, provider -> {
+            int id = next.hasNext() ? next.next() : -1;
+            return id < 0 ? null : String.valueOf(id);
+        });
+    }
+
+    /** Whether a file's widgets (the panel's, each folder's "providers") are at most 64, each "package/class[:height]" within limits. */
+    public static boolean widgetsWithinLimits(String panelWidgets, List<List<String>> folderProviders) {
+        List<String> all = new ArrayList<>();
+        if (panelWidgets != null && !panelWidgets.isEmpty()) all.addAll(List.of(panelWidgets.split("[,|]")));
+        for (List<String> f : folderProviders) all.addAll(f);
+        if (all.size() > MAX_WIDGETS) return false;
+        for (String w : all) {
+            java.util.regex.Matcher m = WIDGET.matcher(w);
+            if (!m.matches() || m.group(1).length() > MAX_PROVIDER || m.group(2) != null && Integer.parseInt(m.group(2)) > MAX_HEIGHT_DP) return false;
+        }
+        return true;
+    }
+
+    /** The panel after a restore, and the old ids to free once the file's settings are saved. */
+    public record Panel(String stack, List<Integer> freed) {}
+
+    /** A file with the panel's widgets replaces this phone's (bound again afterwards); an older file leaves it as it is. */
+    public static Panel panel(String oldStack, Map<String, ?> restored) {
+        if (!restored.containsKey(PANEL_WIDGETS)) return new Panel(oldStack, List.of());
+        return new Panel("", folderWidgetIds(List.of(WidgetPages.ids(WidgetPages.parse(oldStack)))));
+    }
+
+    /** The file's "images": the button's own image (fab-icon.png's bytes, base64) when it is chosen and on this phone. */
+    public static Map<String, String> images(String fabIcon, byte[] fabIconFile) {
+        return "custom".equals(fabIcon) && fabIconFile != null ? Map.of("fab_icon", Base64.getEncoder().encodeToString(fabIconFile)) : Map.of();
+    }
+
+    /** The restored values and the button's image to write (null: none). */
+    public record ButtonImage(Map<String, Object> values, byte[] png) {}
+
+    /**
+     * The button's own image from a file, checked (point 5); refused, or missing with no fab-icon.png on this phone
+     * ({@code imageOnPhone}), the button comes back as Predefinita. An old file without it keeps this phone's image.
+     */
+    public static ButtonImage buttonImage(Map<String, Object> values, Map<String, String> images, boolean imageOnPhone) {
+        if (!"custom".equals(values.get("fab_icon")) || imageOnPhone && !images.containsKey("fab_icon")) return new ButtonImage(values, null);
+        byte[] png = null;
+        try {
+            String text = images.get("fab_icon");
+            if (text != null) png = Base64.getDecoder().decode(text);
+        } catch (IllegalArgumentException notBase64) { /* refused below */ }
+        if (png == null || !smallPng(png)) {
+            values.put("fab_icon", "default");
+            return new ButtonImage(values, null);
+        }
+        return new ButtonImage(values, png);
+    }
+
+    /**
+     * A whole PNG of at most 256 KB, read before anything decodes it: every chunk inside the file with its CRC, IHDR first and
+     * declaring at most 512x512, an IDAT, and IEND as the last bytes.
+     */
+    private static boolean smallPng(byte[] b) {
+        byte[] signature = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+        if (b.length > MAX_IMAGE_BYTES || b.length < 8 || !java.util.Arrays.equals(java.util.Arrays.copyOf(b, 8), signature)) return false;
+        java.nio.ByteBuffer in = java.nio.ByteBuffer.wrap(b);
+        in.position(8);
+        boolean image = false;
+        while (in.remaining() >= 12) { // length, type, data, CRC of type and data
+            int length = in.getInt(), type = in.position();
+            if (length < 0 || length > in.remaining() - 8) return false;
+            java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+            crc.update(b, type, 4 + length);
+            if ((int) crc.getValue() != in.getInt(type + 4 + length)) return false;
+            String name = new String(b, type, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            if (type == 12 && (!name.equals("IHDR") || length != 13)) return false;
+            image |= name.equals("IDAT");
+            in.position(type + 4 + length + 4);
+            if (name.equals("IEND")) {
+                int width = in.getInt(16), height = in.getInt(20);
+                return image && !in.hasRemaining() && width > 0 && height > 0 && width <= MAX_IMAGE_SIDE && height <= MAX_IMAGE_SIDE;
+            }
+        }
+        return false;
     }
 
     /** Written to a backup file: what a restore reads back, minus the old icon keys (read from an old file only). */

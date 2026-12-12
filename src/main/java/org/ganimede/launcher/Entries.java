@@ -160,6 +160,11 @@ final class Entries {
     void open(String entry, View from) {
         Entry.Kind kind = Entry.kind(entry);
         if (kind == Entry.Kind.FOLDER) { showFolder.accept(Entry.folderId(entry), from); return; }
+        if (kind == Entry.Kind.SHORTCUT && apps.shortcutGone(entry)) { // as Launcher3: it stays, and says how to have it back
+            ui.ask().setMessage(R.id.shortcut_unavailable, ui.tr("This shortcut is no longer available. Pin it again from its app."))
+                    .setPositiveButton(ui.tr("Close"), null).show();
+            return;
+        }
         if (kind == Entry.Kind.SHORTCUT) { launcher.openShortcut(entry, from); return; }
         Item it = apps.find(entry);
         if (it != null) launcher.launch(it, from);
@@ -205,6 +210,10 @@ final class Entries {
         }
         v.setTag(R.id.entry_key, entry);
         v.setContentDescription(described(name, count));
+        if (apps.shortcutSeenGone(entry)) { // a restored shortcut its app no longer offers (issue 274): grey, and said
+            v.setAlpha(0.5f);
+            v.setContentDescription(v.getContentDescription() + ". " + ui.tr("This shortcut is no longer available"));
+        }
         v.setOnClickListener(x -> open(entry, x));
         ui.onLongPress(v, x -> { menu.accept(entry); return true; });
         return v;
@@ -398,7 +407,9 @@ final class Entries {
     }
 
     View shortcutRow(String entry) {
-        return view(entry, true, !hideLabels(), true);
+        View row = view(entry, true, !hideLabels(), true);
+        if (row != null) row.setId(R.id.shortcut_row);
+        return row;
     }
 
     /**

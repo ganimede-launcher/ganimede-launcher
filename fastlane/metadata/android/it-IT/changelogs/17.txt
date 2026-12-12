@@ -1,2 +1,3 @@
 Hello F-Droid
 Suggerimenti di ricerca e ricerca da foto tramite il plugin Ganimede Suggestions.
+I backup ora salvano anche i widget e l'immagine del pulsante Ganimede, e dicono quali permessi ridare.

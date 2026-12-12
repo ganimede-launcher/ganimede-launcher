@@ -267,9 +267,10 @@ public class SettingsActivity extends Activity implements Ui.Owner {
      * Ganimede is not it yet (a wizard that starts at W_HOME ends after that step), else leave for the home screen.
      */
     private void restored() {
-        if (stack.peek().step() < 0) render();
-        else if (perms.isHome()) wizard.next(Page.W_DONE);
-        else { start(Page.W_HOME); render(); }
+        String next = SettingsOpen.afterRestore(stack.peek().step(), perms.isHome());
+        if (next == null) render();
+        else if (Page.valueOf(next) == Page.W_DONE) wizard.next(Page.W_DONE);
+        else { start(Page.valueOf(next)); render(); }
     }
 
     /**

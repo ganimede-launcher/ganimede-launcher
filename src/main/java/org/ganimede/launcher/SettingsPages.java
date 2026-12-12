@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Permissions;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
@@ -60,6 +61,7 @@ final class SettingsPages {
     private final Runnable askAgain; // what follows a backup a question waits for (backupThenAsk), saved or not
     private final SettingsBackup backup;
     private Uri confirming; // the file the open "Restore backup?" asks about
+    private int endedSkipped = -1; // the open "Backup restored" window's widgets left out; -1: none open
     private FileJob job; // the backup, restore or icon import this page shows the end of, while it runs
     private int formIndex; // the open shortcut form: the shortcut it edits (-1: a new one) and its fields, else formName null
     private EditText formName, formLink;
@@ -184,7 +186,8 @@ final class SettingsPages {
 
     void backup() {
         LinearLayout c = kit.card();
-        kit.para(c, kit.ui.tr("Saves favourites, folders, names, hidden apps and settings to a file. Widgets and pinned shortcuts must be added again by hand."), 15, kit.ui.pal().subText);
+        kit.para(c, kit.ui.tr("Saves favourites, folders, names, hidden apps, settings, widgets and the button's image to a file. The wallpaper is not in the backup and must be set again by hand."), 15, kit.ui.pal().subText)
+                .setId(R.id.settings_backup_about);
         c = kit.card();
         kit.row(c, "backup", kit.ui.tr("Create backup"), null, () -> pick(backupFile(), REQ_SAVE))
                 .setId(R.id.settings_backup_create);
@@ -239,15 +242,43 @@ final class SettingsPages {
                 .setMessage(kit.ui.tr("This replaces your current setup and can't be undone."))
                 .setPositiveButton(kit.ui.tr("Restore"), (d, w) -> {
                     confirming = null;
-                    fileJob(() -> { b.restore(u); return null; }, "Backup restored", "That file isn't a Ganimede backup", p -> p.restored.run());
+                    int[] skipped = {0};
+                    fileJob(() -> skipped[0] = b.restore(u), "Backup restored", "That file isn't a Ganimede backup", p -> p.stillToDo(skipped[0]));
                 })
                 .setNegativeButton(kit.ui.tr("Cancel"), (d, w) -> confirming = null)
                 .setOnCancelListener(d -> confirming = null).show();
     }
 
+    /**
+     * The end of a restore (issue 274, point 8): what a file cannot bring back, the widgets left out and the permissions
+     * Android gives only to the person, with a button to "Privacy e permessi". The page goes on (restored) once it is closed,
+     * so it is never left behind a wizard step or the Home; nothing to say: no window. {@code skipped} is kept for a rotation.
+     */
+    private void stillToDo(int skipped) {
+        List<String> missing = perms.missing();
+        if (skipped == 0 && missing.isEmpty()) { restored.run(); return; }
+        LinearLayout c = new LinearLayout(kit.activity());
+        c.setOrientation(LinearLayout.VERTICAL);
+        if (skipped > 0) kit.para(c, kit.ui.f(skipped == 1 ? "%d widget not restored" : "%d widgets not restored", skipped), 15, kit.ui.pal().text);
+        if (!missing.isEmpty()) kit.para(c, kit.ui.f("To allow again: %s", String.join(", ", missing)), 15, kit.ui.pal().text).setId(R.id.restore_missing);
+        endedSkipped = skipped;
+        AlertDialog.Builder window = Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Backup restored")).setView(c)
+                .setPositiveButton(kit.ui.tr("Close"), (d, w) -> ended())
+                .setOnCancelListener(d -> ended());
+        if (!missing.isEmpty()) window.setNeutralButton(kit.ui.tr("Privacy & permissions"), (d, w) -> { ended(); kit.open(Page.PRIVACY); }); // Back: the page or step
+        window.show();
+    }
+
+    /** The restore's window closed by the person (not by a rotation): the page goes on. */
+    private void ended() {
+        endedSkipped = -1;
+        restored.run();
+    }
+
     /** What a dialog open now needs to be asked again on a rebuilt screen (rotation): the restore's file, the shortcut form as typed. */
     void save(Bundle out) {
         if (confirming != null) out.putString("restore", confirming.toString());
+        if (endedSkipped >= 0) out.putInt("restored", endedSkipped);
         if (formName == null) return;
         out.putInt("form", formIndex);
         out.putString("form_name", formName.getText().toString());
@@ -257,6 +288,7 @@ final class SettingsPages {
     /** Opens again what save kept. */
     void reopen(Bundle in) {
         if (in.getString("restore") != null) confirmRestore(Uri.parse(in.getString("restore")));
+        if (in.containsKey("restored")) stillToDo(in.getInt("restored"));
         if (in.containsKey("form")) editShortcut(in.getInt("form"), in.getString("form_name"), in.getString("form_link"));
     }
 
@@ -606,7 +638,7 @@ final class SettingsPages {
                 null, i -> kit.put("breaker_min", mins[i]));
         apps(c, "pause", kit.ui.tr("Apps for break reminders"), "breaker_apps", false).setId(R.id.settings_breaker_apps);
         if (Build.VERSION.SDK_INT >= 33 && !kit.prefs().getStringSet("breaker_apps", Set.of()).isEmpty() && !perms.granted(Manifest.permission.POST_NOTIFICATIONS))
-            kit.perm(c, false, kit.ui.tr(SettingsPerms.POST), kit.ui.tr("Needed to show break reminders"),
+            kit.perm(c, false, kit.ui.tr(Permissions.POST), kit.ui.tr("Needed to show break reminders"),
                     () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS)).setId(R.id.settings_breaker_notify);
     }
 
@@ -614,7 +646,7 @@ final class SettingsPages {
     private void postNotifications(java.util.function.Supplier<LinearLayout> card) {
         if (Build.VERSION.SDK_INT < 33) return;
         boolean ok = perms.granted(Manifest.permission.POST_NOTIFICATIONS);
-        kit.permSaying(card.get(), ok, kit.ui.tr(SettingsPerms.POST), kit.ui.f("%s · break reminders", kit.ui.tr(ok ? "Allowed" : "Not allowed")),
+        kit.permSaying(card.get(), ok, kit.ui.tr(Permissions.POST), kit.ui.f("%s · break reminders", kit.ui.tr(ok ? "Allowed" : "Not allowed")),
                 () -> perms.ask(Manifest.permission.POST_NOTIFICATIONS)).setId(R.id.settings_post_notifications);
     }
 
@@ -624,11 +656,11 @@ final class SettingsPages {
         perms.notifRow(c, "Dots, previews, media player and summary");
         kit.perm(c, perms.granted(Manifest.permission.READ_CALENDAR), kit.ui.tr("Calendar"), kit.ui.tr("Agenda and next event"),
                 () -> perms.ask(Manifest.permission.READ_CALENDAR)).setId(R.id.settings_permission_calendar);
-        kit.perm(c, perms.granted(Manifest.permission.READ_CONTACTS), kit.ui.tr(SettingsPerms.CONTACTS), kit.ui.tr("Find contacts in search"),
+        kit.perm(c, perms.granted(Manifest.permission.READ_CONTACTS), kit.ui.tr(Permissions.CONTACTS), kit.ui.tr("Find contacts in search"),
                 () -> perms.ask(Manifest.permission.READ_CONTACTS)).setId(R.id.settings_permission_contacts);
         LinearLayout permissions = c;
         postNotifications(() -> permissions);
-        kit.perm(c, perms.lockAllowed(), kit.ui.tr(SettingsPerms.LOCK), kit.ui.tr("Turns the screen off with a double-tap"), perms::fixLock);
+        kit.perm(c, perms.lockAllowed(), kit.ui.tr(Permissions.LOCK), kit.ui.tr("Turns the screen off with a double-tap"), perms::fixLock);
         if (Launcher.privileged(kit.activity())) // spec point 3: a dot, no text; the Magisk/KernelSU module decides it
             kit.dot(c, kit.ui.tr("Ganimede is a system app")).setId(R.id.settings_privileged_dot);
 
