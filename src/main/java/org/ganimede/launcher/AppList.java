@@ -4,14 +4,24 @@ import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.Gestures;
+import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.SearchPlugin;
+import org.ganimede.launcher.core.WebSuggest;
 
 import android.Manifest;
 import android.app.SearchManager;
 import android.content.Intent;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Process;
 import android.os.UserHandle;
@@ -19,6 +29,7 @@ import android.text.Editable;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.TouchDelegate;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
@@ -32,7 +43,6 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,8 +58,10 @@ final class AppList {
     static final class Extra {
         final String label, glyph;
         final Runnable action;
+        final int id;
         final List<Button> buttons = new ArrayList<>(); // small action buttons on the right
-        Extra(String glyph, String label, Runnable action) { this.glyph = glyph; this.label = label; this.action = action; }
+        Extra(String glyph, String label, Runnable action) { this(View.NO_ID, glyph, label, action); }
+        Extra(int id, String glyph, String label, Runnable action) { this.id = id; this.glyph = glyph; this.label = label; this.action = action; }
         Extra button(String glyph, String description, Runnable r) { buttons.add(new Button(glyph, description, r)); return this; }
     }
 
@@ -75,6 +87,8 @@ final class AppList {
     boolean searching;
     final LinearLayout pane;
     final EditText search;
+    private final View camera;
+    private final FrameLayout photoTouch;
     final ListView list;
     private final List<Object> rows = new ArrayList<>();
     private final BaseAdapter adapter = new RowsAdapter();
@@ -86,6 +100,7 @@ final class AppList {
     /** The apps shown, in order: kept while typing, dropped when the search is empty or clearCache runs. */
     private List<Item> visibleCache;
     private final ContactSearch contacts;
+    private final WebSuggestions web;
     /** The query whose contacts are all shown ("Show all" tapped); any other query shows the first few. */
     private String contactsAll = "";
 
@@ -99,6 +114,7 @@ final class AppList {
         this.shown = shown;
         this.onSearch = onSearch;
         contacts = new ContactSearch(ui, handler);
+        web = new WebSuggestions(ui, handler, () -> { if (shown.getAsBoolean()) rebuild(); });
         pane = new LinearLayout(ui.a);
         pane.setId(R.id.app_list_screen);
         pane.setFocusableInTouchMode(true);
@@ -107,7 +123,7 @@ final class AppList {
         pane.setVisibility(View.GONE);
         LinearLayout bar = new LinearLayout(ui.a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        search = new EditText(ui.a);
+        search = new SearchField();
         search.setId(R.id.app_search);
         search.setSaveEnabled(false); // The Home retains the live query only across configuration rebuilds.
         search.setHint(ui.tr("Search apps, contacts, shortcuts…"));
@@ -134,7 +150,26 @@ final class AppList {
             }
             return false;
         });
-        bar.addView(search, new LinearLayout.LayoutParams(0, -2, 1));
+        FrameLayout capsule = new FrameLayout(ui.a);
+        capsule.addView(search, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL));
+        camera = new View(ui.a);
+        camera.setId(R.id.search_camera);
+        camera.setOnClickListener(v -> photo(null));
+        // The transparent 48 dp parent catches touches outside the glyph before the EditText underneath can take them.
+        photoTouch = new FrameLayout(ui.a) {
+            private TouchDelegate target;
+            @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+                super.onSizeChanged(w, h, oldw, oldh);
+                target = new TouchDelegate(new Rect(0, 0, w, h), camera);
+            }
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                setTouchDelegate(camera.getVisibility() == View.VISIBLE ? target : null);
+            }
+        };
+        photoTouch.addView(camera, new FrameLayout.LayoutParams(ui.dp(32), ui.dp(24), Gravity.CENTER));
+        capsule.addView(photoTouch, new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.END | Gravity.CENTER_VERTICAL));
+        bar.addView(capsule, new LinearLayout.LayoutParams(0, -2, 1));
         TextView gear = ui.text(22, false);
         gear.setText("⚙");
         gear.setPaddingRelative(ui.dp(14), ui.dp(8), ui.dp(4), ui.dp(8));
@@ -150,7 +185,96 @@ final class AppList {
         list.setPaddingRelative(0, ui.dp(8), 0, ui.dp(24));
         list.setAdapter(adapter);
         pane.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        updatePhoto();
     }
+
+    private boolean photoEnabled() {
+        return SearchPlugin.camera(ui.prefs.getBoolean("web_suggestions", false),
+                WebSuggestions.state(ui.a),
+                ui.prefs.getString("photo_engine", "None"));
+    }
+
+    /** Rechecked on opening the list and after appearance changes, including while a Settings page was over Home. */
+    void updatePhoto() {
+        boolean enabled = photoEnabled();
+        camera.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        photoTouch.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        if (!enabled) photoTouch.setTouchDelegate(null);
+        camera.setBackground(new InsetDrawable(new Glyph("camera", ui.fg), ui.dp(4), 0, ui.dp(4), 0));
+        camera.setContentDescription(ui.tr("Photo search"));
+        search.setPaddingRelative(ui.dp(18), ui.dp(10), ui.dp(enabled ? 40 : 18), ui.dp(10));
+        if (Build.VERSION.SDK_INT >= 31) {
+            search.setOnReceiveContentListener(enabled ? new String[]{"image/*"} : null, enabled ? (view, content) -> {
+                if (!photoEnabled()) return content;
+                ClipData clip = content.getClip();
+                // Use the advertised MIME type: resolving a URI can block Home and log private data on failure.
+                if (!clip.getDescription().hasMimeType("image/*")) return content;
+                Uri picked = null;
+                ClipData remaining = null;
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    ClipData.Item item = clip.getItemAt(i);
+                    Uri uri = item.getUri();
+                    if (uri != null) {
+                        if (picked == null && forwardable(uri)) picked = uri;
+                        continue;
+                    }
+                    if (remaining == null) remaining = new ClipData(new ClipDescription(clip.getDescription()), item);
+                    else remaining.addItem(item);
+                }
+                if (picked != null) photo(picked);
+                // ContentInfo.partition is hidden; the public copy builder preserves the rest, including its grant metadata.
+                return remaining == null ? null : new android.view.ContentInfo.Builder(content).setClip(remaining).build();
+            } : null);
+        }
+    }
+
+    private boolean forwardable(Uri uri) {
+        return uri != null && SearchPlugin.forwardable(uri.getScheme(), uri.getAuthority(), ui.a.getPackageName());
+    }
+
+    private void photo(Uri uri) {
+        if (!photoEnabled() || uri != null && !forwardable(uri)) return;
+        Bundle style = new Bundle();
+        SearchPlugin.style(ui.pal(), ui.accent, ui.accentText(), Colors.on(ui.accent), T.language(ui.a),
+                Fonts.face(ui.prefs.getString("font", "sans-serif"))).forEach((key, value) -> {
+                    if (value instanceof Integer number) style.putInt(key, number);
+                    else style.putString(key, (String) value);
+                });
+        Intent intent = new Intent().setClassName(SearchPlugin.PLUGIN, SearchPlugin.PLUGIN + ".PhotoActivity")
+                .putExtra("engine", ui.prefs.getString("photo_engine", "None")).putExtra("style", style);
+        if (uri != null) {
+            // An explicit type: startActivity would otherwise ask the photo's provider for it on this thread (and log the URI if it fails).
+            intent.setDataAndType(uri, "image/*");
+            intent.setClipData(new ClipData("", new String[]{"image/*"}, new ClipData.Item(uri)));
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        Ui.start(ui.a, intent);
+    }
+
+    private final class SearchField extends EditText {
+        SearchField() { super(ui.a); }
+
+        @Override public boolean onTextContextMenuItem(int id) {
+            if (id == android.R.id.paste && photoEnabled()) {
+                ClipboardManager clipboard = ui.a.getSystemService(ClipboardManager.class);
+                ClipDescription description = clipboard.getPrimaryClipDescription();
+                if (description != null && description.hasMimeType("image/*")) {
+                    ClipData clip = clipboard.getPrimaryClip();
+                    if (clip != null && clip.getDescription().hasMimeType("image/*")) {
+                        for (int i = 0; i < clip.getItemCount(); i++) {
+                            Uri uri = clip.getItemAt(i).getUri();
+                            if (forwardable(uri)) { photo(uri); return true; }
+                        }
+                        return true;
+                    }
+                }
+            }
+            return super.onTextContextMenuItem(id);
+        }
+    }
+
+    /** Reads and their deliveries stop belonging to this Home when it is destroyed. */
+    void destroy() { contacts.closed(); web.closed(); }
 
     /** Labels, icons or notifications may have changed: rows are built again. */
     void clearCache() {
@@ -176,7 +300,9 @@ final class AppList {
         rows.clear();
         String q = search.getText().toString().trim();
         String ql = q.toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) { contacts.closed(); visibleCache = null; }
+        if (q.isEmpty()) { contacts.closed(); web.closed(); visibleCache = null; }
+        String webKey = WebSuggest.key(ui.prefs.getBoolean("web_suggestions", false), ui.prefs.getString("engine", "DuckDuckGo"), q);
+        web.want(webKey);
         if (!Search.showAllHolds(contactsAll, q)) contactsAll = ""; // another text, or search closed: the first few again
         if (visibleCache == null) visibleCache = apps.visible(); // reordered once, not at every key
         List<Item> visible = visibleCache;
@@ -194,9 +320,11 @@ final class AppList {
             addSunflower(q, visible, links);
             rows.add(ui.tr("Web"));
             String[] engine = Search.engine(ui.prefs.getString("engine", "DuckDuckGo"));
-            rows.add(new Extra("⌕", ui.f("Search %s for “%s”", engine[0], q), () -> web(q)));
+            rows.add(new Extra(R.id.web_search_row, "⌕", ui.f("Search %s for “%s”", engine[0], q), () -> web(q)));
             // Search shortcuts: my links with %s become "search there for what I typed".
-            for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra("⌕", h.label, () -> Sunflower.open(ui.a, h)));
+            for (Sunflower.Hit h : Sunflower.searches(ui.a, links, q)) rows.add(new Extra(R.id.link_search_row, "⌕", h.label, () -> Sunflower.open(ui.a, h)));
+            List<String> suggestions = web.get(webKey);
+            if (suggestions != null) for (String s : suggestions) rows.add(new Extra(R.id.web_suggestion, "⌕", s, () -> web(s)));
         } else {
             Map<String, String> folderNames = new LinkedHashMap<>(); // id → name, each folder read once
             for (String id : layout.folderIds()) folderNames.put(id, layout.folderName(id, ""));
@@ -277,8 +405,7 @@ final class AppList {
 
     private void web(String q) {
         try {
-            ui.open(new Intent(Intent.ACTION_VIEW, Uri.parse(Search.engine(ui.prefs.getString("engine", "DuckDuckGo"))[1]
-                    + URLEncoder.encode(q, "UTF-8"))));
+            ui.open(new Intent(Intent.ACTION_VIEW, Uri.parse(Search.url(ui.prefs.getString("engine", "DuckDuckGo"), q))));
         } catch (Exception e) {
             ui.toast(ui.tr("No browser found"));
         }
@@ -288,6 +415,8 @@ final class AppList {
 
     private View extraRow(Extra e) {
         LinearLayout row = new LinearLayout(ui.a);
+        row.setId(e.id);
+        row.setTag(R.id.entry_key, e.label);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPaddingRelative(0, ui.dp(9), 0, ui.dp(9));
         row.setMinimumHeight(ui.dp(Bricks.TARGET));

@@ -318,5 +318,16 @@ public final class Search {
         return ENGINES[0];
     }
 
+    /** The engine's results page for the text (an unknown engine: DuckDuckGo's). */
+    public static String url(String engine, String q) { return engine(engine)[1] + encoded(q); }
+
+    static String encoded(String text) {
+        try {
+            return java.net.URLEncoder.encode(text, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     private Search() {}
 }

@@ -35,7 +35,8 @@ The app is localised in English, Italian, French, Spanish and Portuguese. It is 
 
 - **Home screen**: clock, date, weather, next calendar event and media controls; with two or more media apps, a
   sideways swipe on the player switches between them. Swipe a favourite sideways to read its notifications.
-- **Search**: apps, contacts, shortcuts and settings. Web search providers are opened in the browser.
+- **Search**: apps, contacts, shortcuts and settings. Web search providers open in the browser. Web suggestions and photo
+  search need the optional Ganimede Suggestions plugin.
 - **Notifications**: badges, previews, a full notification panel, a digest delivered every 6–7 hours, and break
   reminders.
 - **Appearance**: icon shapes and icon packs, fonts, colours, preset themes and a freely arranged home screen.
@@ -59,6 +60,7 @@ A user guide (in Italian) is available in [docs/GUIDA.md](docs/GUIDA.md).
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" alt="The Ganimede button and its apps" width="200">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" alt="All apps from A to Z" width="200">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" alt="Arcticons icons included" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/12.png" alt="Weather from Breezy Weather" width="200">
 </p>
 </details>
 
@@ -68,8 +70,13 @@ Ganimede does not request the `INTERNET` permission, uses no Google services and
 Each permission is requested only when the feature that needs it is enabled, and the launcher remains fully usable
 without any of them.
 
+**Want web suggestions and photo search?** Ganimede never goes online. If an app with internet access is fine for
+you, install [Ganimede Suggestions](https://github.com/ganimede-launcher/ganimede-suggestions): a separate plugin that
+adds both. Ganimede talks to it only after you turn it on in Settings › Search.
+
 | Permission | Used for |
 |---|---|
+| Use Ganimede Suggestions (`org.ganimede.suggestions.permission.USE`) | Talking to the separate Ganimede Suggestions plugin. Android grants it only when the plugin is installed and signed with the same key |
 | Calendar, Contacts | Next event on the home screen; contacts in search |
 | Notification access | Badges, previews, digest, media controls |
 | Accessibility service | System actions: lock screen, screenshot, recent apps, power menu, notification shade, quick settings |

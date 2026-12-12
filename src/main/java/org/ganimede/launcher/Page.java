@@ -11,6 +11,7 @@ enum Page {
     PRIVACY("shield", "Privacy & permissions", null, false),
     BACKUP("backup", "Backup & restore", null, false), LANGUAGE("globe", "Language", null, false), ABOUT("info", "About", null, false),
     HOME(null, "Settings", null, true), SHORTCUTS(null, "My shortcuts", null, false),
+    PHOTO_ENGINE(null, "Photo engine", null, false),
     THEMES(null, "Themes", null, true), // opened from Customize's Themes tab (its options button); Back returns to Customize
     BADGE_LOOK(null, "Badge appearance", null, false), BAND(null, "Edit band", null, false), // under Notifications, one in the other
     W_LANG("globe", "Welcome", null, false), W_HOME("home", "Make it your home", null, false),

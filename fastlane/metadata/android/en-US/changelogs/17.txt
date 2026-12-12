@@ -1,1 +1,2 @@
 Hello F-Droid
+Search suggestions and photo search through the Ganimede Suggestions plugin.

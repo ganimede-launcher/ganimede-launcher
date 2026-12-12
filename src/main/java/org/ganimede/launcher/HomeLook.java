@@ -53,6 +53,7 @@ final class HomeLook {
         list.search.setTypeface(ui.face);
         list.search.setHint(ui.tr("Search apps, contacts, shortcuts…")); // follows a language change at once
         list.search.setHintTextColor(Colors.alpha(fg, 0xAA));
+        list.updatePhoto();
         screen.alpha.accent = ui.accent;
         screen.alpha.haptics = ui.haptics();
         int tint = prefs.getInt("alpha_tint", 0);

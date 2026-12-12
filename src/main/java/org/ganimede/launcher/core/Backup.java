@@ -66,7 +66,7 @@ public final class Backup {
             "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b", "swipe_quick_settings", "b",
-            "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",
+            "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s", "photo_engine", "s",
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
             "list_apps_h", "i", "fav_gap", "i"};
@@ -146,7 +146,7 @@ public final class Backup {
         Map<String, Object> keep = new HashMap<>();
         for (String k : old.keySet()) {
             Object v = old.get(k);
-            if (k.equals("stack") && v instanceof String || k.startsWith("asked:") && v instanceof Boolean) keep.put(k, v);
+            if (k.equals("stack") && v instanceof String || (k.startsWith("asked:") || k.equals("web_suggestions")) && v instanceof Boolean) keep.put(k, v);
         }
         return keep;
     }

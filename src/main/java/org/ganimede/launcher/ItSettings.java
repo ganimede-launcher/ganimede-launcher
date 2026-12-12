@@ -12,6 +12,19 @@ final class ItSettings {
     }
 
     static {
+        // Ganimede Suggestions
+        it("Photo engine", "Motore foto");
+        it("Turn on photo search?", "Attivare la ricerca da foto?");
+        it("Photos go to %s, a non-free network service", "Le foto vanno a %s, un servizio di rete non libero");
+        it("Photo search", "Ricerca da foto");
+        it("Suggestions from the search engine", "Suggerimenti dal motore di ricerca");
+        it("Get Ganimede Suggestions", "Scarica Ganimede Suggestions");
+        it("Turn on web search suggestions?", "Attivare i suggerimenti di ricerca web?");
+        it("What you type in search goes to %s. Ganimede will no longer be offline", "Quello che scrivi nella ricerca va a %s. Ganimede non sarà più offline");
+        it("Turn on", "Attiva");
+        it("The plugin doesn't have Ganimede's signature. Make sure you installed it from the official source, and if the problem persists tell the support group", "Il plugin non ha la firma di Ganimede. Assicurati di averlo installato dalla fonte ufficiale e se il problema persiste avvisa nel gruppo di supporto");
+        it("Uninstall search plugin", "Disinstalla plugin di ricerca");
+
         // Pages and categories
         it("Customise", "Personalizza");
         it("Calendar & productivity", "Calendario e produttività");

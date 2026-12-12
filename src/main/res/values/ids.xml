@@ -328,4 +328,15 @@
     <item type="id" name="badge_band_strip" />
     <item type="id" name="badge_band_chip" />
     <item type="id" name="badge_shape_sample" />
+    <!-- Issue 273: Ganimede Suggestions in Settings › Search and shortcuts, and the search's web rows. -->
+    <item type="id" name="settings_suggestions_icon" />
+    <item type="id" name="settings_suggestions_github" />
+    <item type="id" name="settings_suggestions_uninstall" />
+    <item type="id" name="web_search_row" />
+    <item type="id" name="link_search_row" />
+    <item type="id" name="web_suggestion" />
+    <!-- Issue 273 G2: real photo controls; assigned to their views in green. -->
+    <item type="id" name="settings_photo_engine" />
+    <item type="id" name="settings_photo_engine_icon" />
+    <item type="id" name="search_camera" />
 </resources>

@@ -307,6 +307,7 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     protected void onDestroy() {
         clearAlphabetEdgeDrag();
+        list.destroy();
         widgetPanel.destroy();
         icons.close();
         launcherApps.unregisterCallback(appsChanged);
@@ -646,6 +647,7 @@ public class MainActivity extends Activity implements Actions.Home {
 
     @Override
     public void showList(boolean typing) {
+        list.updatePhoto();
         listMode = true;
         screen.home.setVisibility(View.GONE);
         if (typing) list.startSearch(); else list.rebuild();

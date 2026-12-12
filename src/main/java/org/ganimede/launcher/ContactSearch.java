@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import org.ganimede.launcher.AppList.Extra;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.Lookup;
 
 import android.content.Intent;
 import android.database.Cursor;
@@ -14,7 +15,6 @@ import android.provider.ContactsContract.CommonDataKinds.Phone;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,42 +36,30 @@ final class ContactSearch {
     private static final ExecutorService CONTACTS = Executors.newSingleThreadExecutor();
 
     private final Ui ui;
-    private final Handler handler;
-    /** Contacts found per query (the last 20): typing back and forth costs nothing. */
-    private final Map<String, Hits> hits = new LinkedHashMap<String, Hits>(16, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Hits> e) { return size() > 20; }
-    };
-    /** The read asked last ("\n" at the end: all of them); a queued read that is no longer it is skipped. */
-    private volatile String asked = "";
+    private final Lookup<Hits> hits;
     /** (contact id, digits of a number) of every phone number, read on the first number search and dropped when the search closes. */
     private volatile List<NumberRow> numberIndex;
     /** Bumped each time the search closes: a scan that began before it must not store its index. */
     private volatile int numberEpoch;
 
-    ContactSearch(Ui ui, Handler handler) { this.ui = ui; this.handler = handler; }
+    ContactSearch(Ui ui, Handler handler) {
+        this.ui = ui;
+        hits = new Lookup<>(CONTACTS, handler::post);
+    }
 
     /** What was read for the query, or null. */
     Hits get(String q) { return hits.get(q); }
 
     /** The search closed: contacts may change before the next search. */
-    void closed() { numberIndex = null; numberEpoch++; hits.clear(); }
+    void closed() { numberIndex = null; numberEpoch++; hits.closed(); }
 
     /** Reads the query's contacts in the background; done runs on the main thread once they are cached. */
     void read(String q, boolean all, Runnable done) {
         String ask = all ? q + "\n" : q;
-        if (ask.equals(asked)) return; // already being read
-        asked = ask;
-        CONTACTS.execute(() -> {
-            if (!ask.equals(asked)) return; // the text changed while this waited its turn
-            Hits found = query(q, all);
-            handler.post(() -> {
-                // A failed read isn't cached as "nobody", nor asked again at once (that would loop while the text
-                // stays): asked keeps it until the text changes.
-                if (found == null) return;
-                hits.put(q, found);
-                if (ask.equals(asked)) asked = "";
-                done.run();
-            });
+        if (!hits.asks(ask)) return;
+        hits.read(q, () -> hits.asking(ask) ? query(q, all) : null, () -> {
+            hits.settled(ask);
+            done.run();
         });
     }
 

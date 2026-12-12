@@ -15,6 +15,19 @@ final class Fr {
     }
 
     static {
+        // Ganimede Suggestions
+        fr("Photo engine", "Moteur photo");
+        fr("Turn on photo search?", "Activer la recherche par photo ?");
+        fr("Photos go to %s, a non-free network service", "Les photos sont envoyées à %s, un service réseau non libre");
+        fr("Photo search", "Recherche par photo");
+        fr("Suggestions from the search engine", "Suggestions du moteur de recherche");
+        fr("Get Ganimede Suggestions", "Télécharger Ganimede Suggestions");
+        fr("Turn on web search suggestions?", "Activer les suggestions de recherche web ?");
+        fr("What you type in search goes to %s. Ganimede will no longer be offline", "Ce que vous tapez dans la recherche est envoyé à %s. Ganimede ne sera plus hors ligne");
+        fr("Turn on", "Activer");
+        fr("The plugin doesn't have Ganimede's signature. Make sure you installed it from the official source, and if the problem persists tell the support group", "Le plugin n’a pas la signature de Ganimede. Assurez-vous de l’avoir installé depuis la source officielle et si le problème persiste, prévenez le groupe d’assistance");
+        fr("Uninstall search plugin", "Désinstaller le plugin de recherche");
+
         // Home screen, list and search
         fr("Home screen", "Écran d'accueil");
         fr("All apps", "Toutes les applis");

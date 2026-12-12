@@ -14,6 +14,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -414,17 +415,34 @@ final class SettingsKit {
 
     /** A row from its parts: a glyph in its colour (or none), the title and the summary (or null) under it. */
     LinearLayout row(LinearLayout card, String glyph, int color, TextView title, TextView summary, Runnable click) {
-        LinearLayout r = new LinearLayout(a);
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setMinimumHeight(ui.dp(56));
-        r.setPadding(ui.dp(20), ui.dp(12), ui.dp(16), ui.dp(12));
+        TextView mark = null;
         if (glyph != null) {
             boolean icon = Glyph.has(glyph);
-            TextView mark = text(icon ? "" : glyph, 18, color);
+            mark = text(icon ? "" : glyph, 18, color);
             mark.setGravity(Gravity.CENTER);
             // Line icons stand on their own (no circle behind them); text marks like ✓ keep their soft disc.
             mark.setBackground(icon ? new InsetDrawable(new Glyph(glyph, color), ui.dp(7))
                     : oval(Colors.alpha(color, 0x2E)));
+        }
+        return rowWithMark(card, mark, title, summary, click);
+    }
+
+    /** A row with an optional untinted drawable in its 40 dp mark. */
+    LinearLayout row(LinearLayout card, Drawable drawable, TextView title, TextView summary, Runnable click) {
+        View mark = null;
+        if (drawable != null) {
+            mark = new View(a);
+            mark.setBackground(drawable);
+        }
+        return rowWithMark(card, mark, title, summary, click);
+    }
+
+    private LinearLayout rowWithMark(LinearLayout card, View mark, TextView title, TextView summary, Runnable click) {
+        LinearLayout r = new LinearLayout(a);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(ui.dp(56));
+        r.setPadding(ui.dp(20), ui.dp(12), ui.dp(16), ui.dp(12));
+        if (mark != null) {
             mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             LinearLayout.LayoutParams g = new LinearLayout.LayoutParams(ui.dp(40), ui.dp(40));
             g.rightMargin = ui.dp(16);
@@ -461,20 +479,25 @@ final class SettingsKit {
 
     /** A row with a switch on the right; the whole row toggles. */
     LinearLayout toggle(LinearLayout card, String title, String summary, String key, boolean def, Runnable after) {
+        return switchRow(card, null, title, summary, key, p.getBoolean(key, def), sw -> {
+            sw.setChecked(!sw.isChecked());
+            p.edit().putBoolean(key, sw.isChecked()).apply();
+            if (after != null) after.run();
+        });
+    }
+
+    /** Draws the switch's state; the caller decides what a tap does and when to save it. */
+    LinearLayout switchRow(LinearLayout card, Drawable mark, String title, String summary, String key, boolean checked, Consumer<Switch> onTap) {
         Switch sw = new Switch(a);
         sw.setId(R.id.settings_toggle_switch);
-        sw.setChecked(p.getBoolean(key, def));
+        sw.setChecked(checked);
         sw.setClickable(false);
         sw.setFocusable(false);
         sw.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         int[][] states = {{android.R.attr.state_checked}, {}};
         sw.setThumbTintList(new ColorStateList(states, new int[]{ui.accent, ui.pal().thumb}));
         sw.setTrackTintList(new ColorStateList(states, new int[]{Colors.alpha(ui.accent, 0x88), ui.pal().line}));
-        LinearLayout r = row(card, null, title, summary, () -> {
-            sw.setChecked(!sw.isChecked());
-            p.edit().putBoolean(key, sw.isChecked()).apply();
-            if (after != null) after.run();
-        });
+        LinearLayout r = row(card, mark, text(title, 17, ui.pal().text), summary(summary), () -> onTap.accept(sw));
         r.setId(R.id.settings_toggle);
         r.setTag(key);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

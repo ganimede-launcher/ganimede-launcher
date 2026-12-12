@@ -7,6 +7,8 @@ import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.PermissionSummary;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.SearchPlugin;
+import org.ganimede.launcher.core.WebSuggest;
 import org.ganimede.launcher.core.Summary;
 import org.ganimede.launcher.core.Wx;
 
@@ -15,14 +17,21 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.method.LinkMovementMethod;
+import android.text.style.URLSpan;
 import android.util.Log;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -43,7 +52,7 @@ import java.util.function.Consumer;
 /** The settings home, and the pages that only list switches and choices: weather, search, notifications, backup and the like. */
 final class SettingsPages {
     static final String FILE_THREAD = "ganimede-file"; // name of the file jobs' thread, also read by the tests
-    private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25, REQ_SAVE_ASK = 26; // REQ_SAVE_ASK: a backup a question waits for
+    private static final int REQ_SAVE = 21, REQ_LOAD = 22, REQ_ICON = 25, REQ_SAVE_ASK = 26, REQ_UNINSTALL = 27; // REQ_SAVE_ASK: a backup a question waits for
     private final SettingsKit kit;
     private final SettingsPerms perms;
     private final Runnable restart;
@@ -130,7 +139,7 @@ final class SettingsPages {
             case BACKUP -> kit.ui.tr("Save or restore everything with a file");
             case LANGUAGE -> T.langName(kit.activity(), kit.prefs().getString("lang", ""));
             case ABOUT -> kit.ui.f("Version %s", version());
-            case WELLBEING, NOTIFICATIONS, HOME, SHORTCUTS, THEMES, BADGE_LOOK, BAND, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
+            case WELLBEING, NOTIFICATIONS, HOME, SHORTCUTS, PHOTO_ENGINE, THEMES, BADGE_LOOK, BAND, W_LANG, W_HOME, W_CUSTOM, W_FAVS, W_ICONS, W_FONT, W_CLOCK, W_BUTTON, W_DONE -> null;
         };
     }
 
@@ -431,7 +440,11 @@ final class SettingsPages {
     }
 
     void search() {
-        LinearLayout c = kit.card("Search");
+        LinearLayout c = kit.card("My shortcuts");
+        kit.link(c, "star", kit.ui.tr("My shortcuts"), kit.ui.f("%d saved · web pages, numbers, places, app links", Sunflower.links(kit.activity()).length()),
+                () -> kit.open(Page.SHORTCUTS)).setId(R.id.settings_shortcuts);
+
+        c = kit.card("Search");
         kit.toggle(c, kit.ui.tr("Swipe up on Home to search"), null, "swipe_search", true, null);
         kit.toggle(c, kit.ui.tr("Find contacts"), kit.ui.tr("Needs contacts permission"), "contacts_search", false, () -> {
             if (kit.prefs().getBoolean("contacts_search", false)) perms.ask(Manifest.permission.READ_CONTACTS);
@@ -439,15 +452,100 @@ final class SettingsPages {
         kit.toggle(c, kit.ui.tr("Search app shortcuts"), kit.ui.tr("Like “new message” or “navigate home” from your apps"), "search_shortcuts", true, null);
         kit.toggle(c, kit.ui.tr("Search Android settings"), kit.ui.tr("Find pages like Wi-Fi or Bluetooth by name"), "search_settings", true, null);
 
-        c = kit.card("My shortcuts");
-        kit.link(c, "star", kit.ui.tr("My shortcuts"), kit.ui.f("%d saved · web pages, numbers, places, app links", Sunflower.links(kit.activity()).length()),
-                () -> kit.open(Page.SHORTCUTS)).setId(R.id.settings_shortcuts);
+        SearchPlugin.State state = WebSuggestions.state(kit.activity());
+        boolean on = SearchPlugin.shown(kit.prefs().getBoolean("web_suggestions", false), state);
+        if (!on && kit.prefs().getBoolean("web_suggestions", false)) kit.save("web_suggestions", false);
+        Drawable icon = state == SearchPlugin.State.MISSING ? null : pluginIcon();
+        LinearLayout suggestions = kit.switchRow(c, icon, "Suggestions", kit.ui.tr("Suggestions from the search engine"),
+                "web_suggestions", on, sw -> {
+                    switch (SearchPlugin.toggled(sw.isChecked(), WebSuggestions.state(kit.activity()))) {
+                        case OFF -> kit.redraw("web_suggestions", false);
+                        case GET -> new Sheets(kit.ui).show(kit.ui.tr("Get Ganimede Suggestions"), List.of(
+                                Sheets.item(R.id.settings_suggestions_github, "link", "GitHub", () -> view(SearchPlugin.GITHUB))));
+                        case REFUSE -> refusePlugin();
+                        case CONFIRM -> popup(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on web search suggestions?"))
+                                .setMessage(kit.ui.f("What you type in search goes to %s. Ganimede will no longer be offline",
+                                        WebSuggest.source(kit.prefs().getString("engine", "DuckDuckGo"))))
+                                .setNegativeButton(kit.ui.tr("Cancel"), null)
+                                .setPositiveButton(kit.ui.tr("Turn on"), (d, w) -> {
+                                    if (WebSuggestions.state(kit.activity()) == SearchPlugin.State.OK) kit.redraw("web_suggestions", true);
+                                }));
+                    }
+                });
+        if (icon != null) suggestions.getChildAt(0).setId(R.id.settings_suggestions_icon);
+        if (state != SearchPlugin.State.MISSING) {
+            LinearLayout photo = kit.link(c, "camera", kit.ui.tr("Photo engine"),
+                    kit.ui.tr(kit.prefs().getString("photo_engine", "None")), () -> kit.open(Page.PHOTO_ENGINE));
+            photo.setId(R.id.settings_photo_engine);
+            photo.getChildAt(0).setId(R.id.settings_photo_engine_icon);
+        }
+        if (state != SearchPlugin.State.MISSING)
+            kit.row(c, "trash", kit.ui.tr("Uninstall search plugin"), null, () -> {
+                try {
+                    kit.activity().startActivityForResult(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + SearchPlugin.PLUGIN)), REQ_UNINSTALL);
+                } catch (RuntimeException unavailable) {
+                    Ui.cantOpen(kit.activity());
+                }
+            }).setId(R.id.settings_suggestions_uninstall);
 
         c = kit.card("Web search engine");
         String[] engines = new String[Search.ENGINES.length];
         for (int i = 0; i < engines.length; i++) engines[i] = Search.ENGINES[i][0];
         kit.radios(c, engines, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
         kit.para(c, kit.ui.tr("Web searches open in your browser."), 14, kit.ui.pal().subText);
+    }
+
+    void photoEngine() {
+        String[] engines = SearchPlugin.PHOTO_ENGINES;
+        String[] names = engines.clone();
+        names[0] = kit.ui.tr("None");
+        kit.radios(kit.card(), names, engines, Choices.index(engines, kit.prefs().getString("photo_engine", "None")), null, null, i -> {
+            String picked = engines[i];
+            if (!SearchPlugin.confirms(kit.prefs().getString("photo_engine", "None"), picked)) {
+                kit.put("photo_engine", picked);
+                return;
+            }
+            popup(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on photo search?"))
+                    .setMessage(kit.ui.f("Photos go to %s, a non-free network service", picked))
+                    .setNegativeButton(kit.ui.tr("Cancel"), null)
+                    .setPositiveButton(kit.ui.tr("Turn on"), (d, w) -> kit.redraw("photo_engine", picked)));
+        });
+    }
+
+    /** The plugin supplies its coloured tile for each system theme; a missing resource leaves the row without a mark. */
+    private Drawable pluginIcon() {
+        try {
+            PackageManager pm = kit.activity().getPackageManager();
+            ProviderInfo provider = pm.resolveContentProvider(SearchPlugin.PLUGIN, PackageManager.GET_META_DATA);
+            if (provider == null || provider.metaData == null || !SearchPlugin.PLUGIN.equals(provider.packageName)) return null;
+            int id = provider.metaData.getInt(SearchPlugin.PLUGIN + ".icon." + (kit.ui.systemDark() ? "light" : "dark"));
+            return id == 0 ? null : pm.getDrawable(SearchPlugin.PLUGIN, id, provider.applicationInfo);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private void refusePlugin() {
+        String message = kit.ui.tr("The plugin doesn't have Ganimede's signature. Make sure you installed it from the official source, and if the problem persists tell the support group");
+        String link = SearchPlugin.GROUP.replace("/", "/\u2060"); // keep the entire link on its own line
+        SpannableString text = new SpannableString(message + "\n" + link);
+        text.setSpan(new URLSpan("https://" + SearchPlugin.GROUP), message.length() + 1, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        popup(Ui.dialog(kit.activity()).setMessage(text)
+                .setNegativeButton(kit.ui.tr("Close"), null)
+                .setPositiveButton("GitHub", (d, w) -> view(SearchPlugin.GITHUB)));
+    }
+
+    /** The plugin's popups share the approved message and button sizes, with tappable links when present. */
+    private void popup(AlertDialog.Builder builder) {
+        AlertDialog dialog = builder.show();
+        TextView message = dialog.findViewById(android.R.id.message);
+        message.setTextSize(16);
+        if (message.getText() instanceof Spanned spans && spans.getSpans(0, spans.length(), URLSpan.class).length > 0)
+            message.setMovementMethod(LinkMovementMethod.getInstance());
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setId(R.id.ask_positive);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setId(R.id.ask_negative);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextSize(15);
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextSize(15);
     }
 
     void shortcuts() {

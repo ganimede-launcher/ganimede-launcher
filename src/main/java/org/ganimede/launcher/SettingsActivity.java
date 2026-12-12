@@ -402,6 +402,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
             case WEATHER -> pages.weather();
             case CALENDAR -> pages.calendar();
             case SEARCH -> pages.search();
+            case PHOTO_ENGINE -> pages.photoEngine();
             case SHORTCUTS -> pages.shortcuts();
             case GESTURES -> pages.gestures();
             case NOTIFICATIONS -> pages.notifications();

@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- No INTERNET permission: Ganimede cannot go online at all. -->
+    <uses-permission android:name="org.ganimede.suggestions.permission.USE" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
@@ -27,6 +28,7 @@
         <intent><action android:name="android.intent.action.WEB_SEARCH" /></intent>
         <intent><action android:name="android.intent.action.SET_WALLPAPER" /></intent>
         <intent><action android:name="android.intent.action.SHOW_ALARMS" /></intent>
+        <package android:name="org.ganimede.suggestions" />
         <package android:name="org.breezyweather" />
         <package android:name="org.breezyweather.fdroid" />
     </queries>

@@ -76,6 +76,9 @@ per aprirne subito i comandi.
   ripristina. Widget e scorciatoie fissate vanno aggiunti di nuovo dopo il ripristino. Quante volte apri ogni app
   resta solo sul telefono.
 
+Facoltativo: suggerimenti di ricerca web e ricerca da foto con il plugin separato Ganimede Suggestions, l'unica parte
+che va online.
+
 ## Meteo
 
 Ganimede non va mai su internet: il meteo arriva da **Breezy Weather**. In Breezy apri Impostazioni → Widget e

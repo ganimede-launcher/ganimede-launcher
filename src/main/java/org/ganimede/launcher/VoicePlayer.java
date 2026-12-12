@@ -7,7 +7,6 @@ import org.ganimede.launcher.core.UiPalette;
 import org.ganimede.launcher.core.Voice;
 
 import android.content.ContentResolver;
-import android.content.ContentProviderClient;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -22,11 +21,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
-import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.Parcelable;
 import android.os.Process;
-import android.os.RemoteException;
 import android.util.Log;
 import android.service.notification.StatusBarNotification;
 import android.view.Gravity;
@@ -68,7 +65,6 @@ final class VoicePlayer {
     // Copies on arrival and deletions, in order: a deletion queued after a copy sees its file. Each copy waits at most COPY_MS.
     // Both are made on first use (a home with no voice note never starts them), as daemons: they never hold the process up.
     private static ExecutorService keeper;
-    private static Handler watchdog; // off the main thread: a busy screen must not delay a cut
     private static final Set<String> BUSY = ConcurrentHashMap.newKeySet(); // apps with a kept copy whose thread has not returned
     static volatile int skippedCopies; // written only by the keeper; observable after its queue's completion callback
     // Notifications with notes waiting for a copy, the latest per key; one copy task drains them (SCHEDULED).
@@ -236,16 +232,6 @@ final class VoicePlayer {
         return keeper;
     }
 
-    private static synchronized Handler watchdog() {
-        if (watchdog == null) {
-            HandlerThread t = new HandlerThread("voice-watchdog");
-            t.setDaemon(true);
-            t.start();
-            watchdog = new Handler(t.getLooper());
-        }
-        return watchdog;
-    }
-
     private static File kept(Context c, StatusBarNotification s, Uri uri) {
         return new File(keptDir(c), Voice.keptName(s.getKey(), uri.toString()));
     }
@@ -314,32 +300,27 @@ final class VoicePlayer {
      */
     private static File copy(ContentResolver cr, Uri uri, File f) {
         CancellationSignal stop = new CancellationSignal();
-        Runnable cut = stop::cancel;
-        watchdog().postDelayed(cut, Voice.COPY_MS);
-        // A stable reference makes Android kill Home when the source process dies.
-        try (ContentProviderClient client = cr.acquireUnstableContentProviderClient(uri);
-             AssetFileDescriptor afd = client == null ? null : client.openTypedAssetFileDescriptor(uri, "*/*", null, stop)) {
-            if (afd == null) throw new IOException("provider unavailable");
-            f.getParentFile().mkdirs();
-            try (InputStream in = afd.createInputStream(); OutputStream out = new FileOutputStream(f)) {
-                stop.setOnCancelListener(() -> close(in)); // at once if the time is already up
-                byte[] buf = new byte[64 << 10];
-                long total = 0;
-                for (int n; (n = in.read(buf)) > 0; ) {
-                    if ((total += n) > Voice.NOTE_BYTES) throw new IOException("too big");
-                    out.write(buf, 0, n);
+        File copied = UnstableCall.ask(cr, uri, Voice.COPY_MS, stop, client -> {
+            try (AssetFileDescriptor afd = client.openTypedAssetFileDescriptor(uri, "*/*", null, stop)) {
+                if (afd == null) throw new IOException("provider unavailable");
+                f.getParentFile().mkdirs();
+                try (InputStream in = afd.createInputStream(); OutputStream out = new FileOutputStream(f)) {
+                    stop.setOnCancelListener(() -> close(in)); // at once if the time is already up
+                    byte[] buf = new byte[64 << 10];
+                    long total = 0;
+                    for (int n; (n = in.read(buf)) > 0; ) {
+                        if ((total += n) > Voice.NOTE_BYTES) throw new IOException("too big");
+                        out.write(buf, 0, n);
+                    }
                 }
+                // An ordinary pipe reports EOF on source death: check the same provider before accepting the copy.
+                client.getType(uri);
+                stop.throwIfCanceled(); // a stream closed under a read may look ended: half a note
+                return f;
             }
-            // An ordinary pipe reports EOF on source death: check the same provider before accepting the copy.
-            client.getType(uri);
-            stop.throwIfCanceled(); // a stream closed under a read may look ended: half a note
-            return f;
-        } catch (IOException | RemoteException | RuntimeException refused) { // Includes DeadObjectException and cancellation.
-            f.delete();
-            return null;
-        } finally {
-            watchdog().removeCallbacks(cut);
-        }
+        });
+        if (copied == null) f.delete();
+        return copied;
     }
 
     private static void close(InputStream in) {

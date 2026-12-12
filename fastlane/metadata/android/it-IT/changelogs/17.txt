@@ -1,1 +1,2 @@
 Hello F-Droid
+Suggerimenti di ricerca e ricerca da foto tramite il plugin Ganimede Suggestions.

@@ -1,5 +1,7 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.SearchPlugin;
+
 import org.ganimede.launcher.core.AppList;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.PackageDiff;
@@ -88,7 +90,7 @@ final class Apps {
      * With prefs its icon is resolved too; with um the key names another profile's app.
      */
     private static Item read(Context c, SharedPreferences prefs, UserManager um, LauncherActivityInfo info, UserHandle user) {
-        if (info.getComponentName().getPackageName().equals(c.getPackageName())) return null;
+        if (SearchPlugin.hidden(info.getComponentName().getPackageName(), c.getPackageName())) return null;
         try {
             Item it = new Item(info, keyOf(info, user, um));
             if (prefs != null) resolveIcon(c, prefs, it);
