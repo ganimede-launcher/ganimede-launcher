@@ -5,6 +5,9 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Release: the APK can be rebuilt from the source byte for byte, so F-Droid can publish the same signed APK as GitHub; F-Droid store pages in English and Italian.
+
 ## [0.0.19] - 2026-12-11
 
 ### Added

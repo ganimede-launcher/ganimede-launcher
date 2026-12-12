@@ -1,0 +1,21 @@
+Customizable, privacy-first Android launcher: no Internet permission, no Google services, no trackers.
+
+Ganimede works fully offline, with no accounts and no ads. The home screen is a clock, a column of favourite apps and an alphabet index along the edge of the screen.
+
+- Voice messages: listen to them in Ganimede with 100% privacy. Whoever sent them will not know you listened.
+- The Ganimede button: a customizable icon, its own action for tap, double tap, triple tap and long press, and a pop-up with apps and widgets.
+- Notification badges you can customize in shape and colour, even as gradients that follow the number of notifications.
+- Built-in weather, connected to Breezy Weather: the forecast on the home screen in a handy panel.
+- Folders, widgets, an agenda with the next event.
+- Icons from Arcticons, or your own icon pack.
+
+Permissions you turn on only if you want them:
+- Accessibility service: turns the screen off when you double-tap the home screen, and runs the system actions of the Ganimede button (screenshot, recent apps, power menu, notification shade, quick settings). It never reads what is on screen.
+- Notification access: counts on apps, notification previews, voice messages, the music player and the notification summary.
+- Contacts: only if you turn on contact search.
+- Calendar: for the agenda and the next event.
+- Notifications: only for break reminders.
+
+Optional: web search suggestions and photo search through the separate Ganimede Suggestions plugin, the only part that goes online: https://f-droid.org/packages/org.ganimede.suggestions/
+
+Languages: English, Italian, French, Spanish, Portuguese.

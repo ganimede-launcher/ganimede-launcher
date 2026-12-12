@@ -7,7 +7,7 @@
 
 <p align="center"><b>Your own orbit.</b><br>Your device. Your space. Your rules.</p>
 
-<p align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FRevdep%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D"><img alt="Get it on Obtainium" src="docs/brand/badge_obtainium.png" height="36"></a></p>
+<p align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fganimede-launcher%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D"><img alt="Get it on Obtainium" src="docs/brand/badge_obtainium.png" height="36"></a></p>
 
 A free, fully offline Android launcher with no Google dependencies.
 
@@ -45,6 +45,23 @@ The app is localised in English, Italian, French, Spanish and Portuguese. It is 
 
 A user guide (in Italian) is available in [docs/GUIDA.md](docs/GUIDA.md).
 
+<details>
+<summary><b>Screenshots</b></summary>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" alt="Clock and favourite apps" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" alt="The music player on the Home screen" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.png" alt="Widgets in their own panel" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" alt="All notifications in one panel" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05.png" alt="One app&#39;s notifications" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06.png" alt="Notification badges in folders" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07.png" alt="Edit everything with a tap" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08.png" alt="Voice messages without opening the chat" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09.png" alt="The Ganimede button and its apps" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/10.png" alt="All apps from A to Z" width="200">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11.png" alt="Arcticons icons included" width="200">
+</p>
+</details>
+
 ## Privacy and permissions
 
 Ganimede does not request the `INTERNET` permission, uses no Google services and contains no analytics or tracking.
@@ -68,7 +85,7 @@ The recommended way to install and receive updates is [Obtainium](https://github
 [add Ganimede to Obtainium][obtainium-add] with one tap, or add this repository's URL by hand, then install the
 APK from [Releases](../../releases). Then set Ganimede as the default home app.
 
-[obtainium-add]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FRevdep%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D
+[obtainium-add]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.ganimede.launcher%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fganimede-launcher%2Fganimede-launcher%22%2C%22author%22%3A%22Revdep%22%2C%22name%22%3A%22Ganimede%20Launcher%22%7D
 
 When an APK is sideloaded, Android 13 and later may block notification access and the accessibility service. To allow
 them, open *App info → ⋮ → Allow restricted settings*.

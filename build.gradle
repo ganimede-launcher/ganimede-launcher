@@ -7,8 +7,8 @@ android {
         applicationId 'org.ganimede.launcher'
         minSdk 26
         targetSdk 35
-        versionCode 16
-        versionName '0.0.19'
+        versionCode 17
+        versionName '0.0.20'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         testInstrumentationRunnerArguments clearPackageData: 'true', useTestStorageService: 'true'
         testProguardFiles 'proguard-test-rules.pro'
@@ -53,6 +53,9 @@ android {
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
     buildTypes { debug { proguardFile 'proguard-debug-rules.pro' } } // what the instrumented tests take from the app
+    // No META-INF/version-control-info.textproto (the git revision, or NO_VALID_GIT_FOUND): F-Droid's build from the tag
+    // must match the signed APK byte for byte (issue 272).
+    buildTypes { release { vcsInfo.include false } }
     // No proprietary or closed-source code, no Google Play Services, no trackers: only free, offline, privacy-harmless libraries.
     dependenciesInfo { includeInApk false; includeInBundle false }
     lint {
@@ -129,8 +132,17 @@ tasks.register('coreTestCompile', JavaCompile) {
     sourceCompatibility = '17'
     targetCompatibility = '17'
 }
+// The icon decoder tests' fixture, packed from the text sources in src/test/resources/icons: generated, never committed
+// (no binaries in the source, CLAUDE.md rule 29).
+def iconFixture = tasks.register('iconFixture', Exec) {
+    inputs.files(fileTree('tools/icons') { exclude '**/__pycache__/**' }, fileTree('src/test/resources/icons'))
+    def out = layout.buildDirectory.file('icons/icons-fixture.bin')
+    outputs.file(out)
+    commandLine 'python3', '-I', 'tools/icons/test_pack.py', 'write', out.get().asFile
+    doFirst { out.get().asFile.parentFile.mkdirs() }
+}
 tasks.register('coreTest', JavaExec) {
-    dependsOn 'coreTestCompile'
+    dependsOn 'coreTestCompile', iconFixture
     classpath = files(testOut)
     mainClass = 'org.ganimede.launcher.TestRunner'
     jvmArgs '-ea'

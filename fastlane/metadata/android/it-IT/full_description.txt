@@ -1,0 +1,21 @@
+Launcher Android personalizzabile e privacy-first: niente permesso di accesso a Internet, niente servizi Google, niente tracker.
+
+Ganimede funziona del tutto offline, senza account né pubblicità. La schermata Home è un orologio, una colonna di app preferite e un indice alfabetico sul bordo dello schermo.
+
+- Messaggi vocali: ascoltali da Ganimede con privacy al 100%. Chi te li ha mandati non saprà che li hai ascoltati.
+- Il pulsante Ganimede: icona personalizzabile, un'azione per tocco, doppio tocco, triplo tocco e pressione lunga, e un pop-up con app e widget.
+- Badge delle notifiche personalizzabili per forma e colore, anche sfumati in base al numero di notifiche.
+- Meteo integrato, collegato a Breezy Weather: le previsioni sulla Home in un comodo pannello.
+- Cartelle, widget, agenda con il prossimo evento.
+- Icone di Arcticons, o un tuo pacchetto di icone.
+
+Permessi da attivare solo se li vuoi:
+- Servizio di accessibilità: spegne lo schermo quando tocchi due volte la Home ed esegue le azioni di sistema del pulsante Ganimede (screenshot, app recenti, menu di spegnimento, tendina delle notifiche, impostazioni rapide). Non legge mai ciò che è sullo schermo.
+- Accesso alle notifiche: contatori sulle app, anteprime delle notifiche, messaggi vocali, lettore musicale e riepilogo notifiche.
+- Contatti: solo se attivi la ricerca dei contatti.
+- Calendario: per l'agenda e il prossimo evento.
+- Notifiche: solo per i promemoria pausa.
+
+Facoltativo: suggerimenti di ricerca web e ricerca da foto con il plugin separato Ganimede Suggestions, l'unica parte che va online: https://f-droid.org/packages/org.ganimede.suggestions/
+
+Lingue: inglese, italiano, francese, spagnolo, portoghese.
