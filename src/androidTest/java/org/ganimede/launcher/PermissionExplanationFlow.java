@@ -14,6 +14,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import android.view.accessibility.AccessibilityWindowInfo;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
@@ -149,6 +151,16 @@ public final class PermissionExplanationFlow {
 
     private void asksForContacts(String failure) {
         assertTrue(failure + " within 8 s", device.wait(Until.hasObject(permissionController()), 8_000));
+        // Back before the dialog's window has input focus is dropped and the system ANRs the task (CI 48925219519)
+        assertTrue(failure + ": the dialog never got the focus", device.wait(d -> permissionControllerFocused(), 8_000));
+    }
+
+    private static boolean permissionControllerFocused() {
+        for (AccessibilityWindowInfo w : InstrumentationRegistry.getInstrumentation().getUiAutomation().getWindows()) {
+            AccessibilityNodeInfo root = w.isFocused() ? w.getRoot() : null;
+            if (root != null && String.valueOf(root.getPackageName()).endsWith("permissioncontroller")) return true;
+        }
+        return false;
     }
 
     /** Settings is rebuilt by Android; the saved explanation must be present on the new activity. */

@@ -18,6 +18,8 @@ import org.ganimede.launcher.core.IconSet.PathData;
 /** The packer (tools/icons/pack.py) and the decoder agree; the fixture is packed from the SVGs next to it. */
 public class IconSetTest {
     private static final float Q = 1 / 32f;
+    /** Packed by Gradle's iconFixture task (tools/icons/test_pack.py write) before coreTest: generated, never committed. */
+    static final String FIXTURE = "build/icons/icons-fixture.bin";
 
     static IconSet load(String file) {
         try {
@@ -28,7 +30,7 @@ public class IconSetTest {
     }
 
     static IconSet fixture() {
-        return load("src/test/resources/icons/icons-fixture.bin");
+        return load(FIXTURE);
     }
 
     static int id(IconSet set, String name) {
@@ -292,7 +294,7 @@ public class IconSetTest {
     }
 
     public static void testTruncatedSetIsRefused() throws IOException {
-        byte[] whole = Files.readAllBytes(Path.of("src/test/resources/icons/icons-fixture.bin"));
+        byte[] whole = Files.readAllBytes(Path.of(FIXTURE));
         for (int n = 0; n < whole.length; n++) rejectsOrReads(Arrays.copyOf(whole, n), "cut to " + n + " bytes");
         for (int n : new int[]{0, whole.length / 2}) {
             byte[] cut = Arrays.copyOf(whole, n);
@@ -303,7 +305,7 @@ public class IconSetTest {
     }
 
     public static void testFlippedByteIsRefusedOrRead() throws IOException {
-        flipEveryByte("src/test/resources/icons/icons-fixture.bin");
+        flipEveryByte(FIXTURE);
     }
 
     private static void flipEveryByte(String file) throws IOException {
@@ -327,7 +329,7 @@ public class IconSetTest {
     }
 
     public static void testDamagedCategorySectionRefused() throws IOException {
-        byte[] whole = Files.readAllBytes(Path.of("src/test/resources/icons/icons-fixture.bin"));
+        byte[] whole = Files.readAllBytes(Path.of(FIXTURE));
         for (int field : new int[]{40, 44, 48}) { // key count, index offset, table offset
             byte[] bad = whole.clone();
             java.nio.ByteBuffer.wrap(bad).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(field, bad.length + 1);
@@ -364,7 +366,7 @@ public class IconSetTest {
      */
     public static void testSameAnswersFromAMappedBuffer() throws IOException {
         IconSet bytes = fixture(), mapped;
-        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(Path.of("src/test/resources/icons/icons-fixture.bin"))) {
+        try (java.nio.channels.FileChannel ch = java.nio.channels.FileChannel.open(Path.of(FIXTURE))) {
             mapped = IconSet.of(ch.map(java.nio.channels.FileChannel.MapMode.READ_ONLY, 0, ch.size()));
         }
         eq(bytes.count(), mapped.count(), "the same number of icons");

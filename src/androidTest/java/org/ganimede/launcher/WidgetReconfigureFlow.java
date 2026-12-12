@@ -302,7 +302,7 @@ public final class WidgetReconfigureFlow {
         control(device, save ? "configuration_ok" : "configuration_cancel").click();
     }
 
-    private static UiObject2 control(UiDevice device, String name) {
+    static UiObject2 control(UiDevice device, String name) {
         UiObject2 control = device.wait(Until.findObject(By.res(FIXTURE, name)), 10_000);
         assertNotNull("fixture configuration control " + name, control);
         return control;

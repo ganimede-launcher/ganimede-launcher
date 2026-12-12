@@ -47,7 +47,7 @@ public class AssetCopyTest {
      * copies it again, and this start reads the asset itself.
      */
     public static void testAnUnreadableCopyIsDiscardedAndTheAssetRead() throws IOException {
-        byte[] asset = Files.readAllBytes(Path.of("src/test/resources/icons/icons-fixture.bin"));
+        byte[] asset = Files.readAllBytes(Path.of(IconSetTest.FIXTURE));
         ByteBuffer zeroed = ByteBuffer.allocate(asset.length); // the whole length, every byte 0
         List<String> discarded = new ArrayList<>();
         IconSet set = AssetCopy.read(() -> IconSet.of(zeroed), () -> IconSet.of(asset), () -> discarded.add("icons-1733400000000.bin"));
@@ -57,7 +57,7 @@ public class AssetCopyTest {
 
     /** A copy that reads is used as it is: the 4 MB asset is not decompressed again and the copy is not touched. */
     public static void testAReadableCopyIsUsedAndKept() throws IOException {
-        byte[] bytes = Files.readAllBytes(Path.of("src/test/resources/icons/icons-fixture.bin"));
+        byte[] bytes = Files.readAllBytes(Path.of(IconSetTest.FIXTURE));
         AtomicInteger assetReads = new AtomicInteger(), discards = new AtomicInteger();
         IconSet set = AssetCopy.read(() -> IconSet.of(ByteBuffer.wrap(bytes)),
                 () -> { assetReads.incrementAndGet(); return IconSet.of(bytes); }, discards::incrementAndGet);

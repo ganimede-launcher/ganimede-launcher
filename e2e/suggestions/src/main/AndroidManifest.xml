@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The real plugin's manifest as Ganimede sees it (suggestions/CONTRACT.md §1-2), without INTERNET: no launcher activity. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- signature in the debug build, normal in the foreign one (build.gradle). -->
+    <permission
+        android:name="org.ganimede.suggestions.permission.USE"
+        android:protectionLevel="${usePermissionLevel}" />
+
+    <application android:label="Ganimede Suggestions (e2e)" android:allowBackup="false">
+        <provider
+            android:name=".SuggestProvider"
+            android:authorities="org.ganimede.suggestions"
+            android:exported="true"
+            android:permission="org.ganimede.suggestions.permission.USE">
+            <meta-data android:name="org.ganimede.suggestions.icon.light" android:resource="@drawable/ic_light" />
+            <meta-data android:name="org.ganimede.suggestions.icon.dark" android:resource="@drawable/ic_dark" />
+        </provider>
+        <activity android:name=".PhotoActivity" android:exported="true"
+            android:permission="org.ganimede.suggestions.permission.USE"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+    </application>
+</manifest>

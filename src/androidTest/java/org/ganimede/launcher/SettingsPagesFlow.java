@@ -409,7 +409,7 @@ public final class SettingsPagesFlow {
         settings(ganimede.seed());
         open(withId(R.id.settings_weather), withId(R.id.settings_get_breezy));
         View settingsPage = WidgetPanelKit.capture(R.id.settings_get_breezy).getRootView();
-        CalendarHomeFlow.Opened opened = new CalendarHomeFlow.Opened();
+        CalendarHomeFlow.Opened opened = CalendarHomeFlow.Opened.view();
         android.app.Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.addMonitor(opened);
         try {
@@ -859,7 +859,7 @@ public final class SettingsPagesFlow {
     }
 
     /** Espresso waits until no file job thread is alive; the job's end, posted to the main thread, Espresso runs before it goes on. */
-    private static void awaitFileJobEnded() {
+    static void awaitFileJobEnded() {
         IdlingResource ended = new IdlingResource() {
             @Override public String getName() { return "the file job thread " + SettingsPages.FILE_THREAD + " ended"; }
             @Override public boolean isIdleNow() { return fileJobs().isEmpty(); }
@@ -883,7 +883,7 @@ public final class SettingsPagesFlow {
     }
 
     /** The restore question, shown in a focused window. */
-    private static void restoreAsked() {
+    static void restoreAsked() {
         onView(withId(android.R.id.message)).inRoot(isDialog()).check(text(T.t(InstrumentationRegistry.getInstrumentation().getTargetContext(), "This replaces your current setup and can't be undone.")));
     }
 
@@ -912,7 +912,7 @@ public final class SettingsPagesFlow {
     }
 
     /** The view's top in the window, scrolled out or not: the order of a page's rows. */
-    private static int top(Matcher<View> view) {
+    static int top(Matcher<View> view) {
         int[] xy = new int[2];
         onView(view).check((found, missing) -> {
             if (missing != null) throw missing;

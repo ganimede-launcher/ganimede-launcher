@@ -17,6 +17,9 @@ for ((i = 2; i < ${#args[@]}; i++)); do
   bash tools/class-filter.sh "${args[i]}"
 done
 A() { adb -s "$S" "$@"; }
+A uninstall org.ganimede.suggestions >/dev/null 2>&1 || true
+sdk=$(A shell getprop ro.build.version.sdk | tr -d '\r')
+queryable=(); [ "$sdk" -lt 30 ] || queryable=(--force-queryable)
 A install -r -t -d Ganimede-Launcher-debug.apk >/dev/null # the copy assembleDebug leaves here, as run.sh installs
 A install -r -t -d build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 UTIL_DIR=build/outputs/androidTestUtil
@@ -27,10 +30,10 @@ TEST_SERVICES_APK=$(find "$UTIL_DIR" -maxdepth 1 -type f -name 'test-services-*.
 # 1.5+ changed signing key; a snapshot may still hold an older, non-upgradable copy.
 A uninstall androidx.test.services >/dev/null 2>&1 || true
 A uninstall androidx.test.orchestrator >/dev/null 2>&1 || true
-A install --force-queryable -g -r -t "$TEST_SERVICES_APK" >/dev/null
-A install --force-queryable -r -t "$ORCHESTRATOR_APK" >/dev/null
+A install "${queryable[@]}" -g -r -t "$TEST_SERVICES_APK" >/dev/null
+A install "${queryable[@]}" -r -t "$ORCHESTRATOR_APK" >/dev/null
 # Non-Gradle execution must grant TestStorage the shared output directory access that AGP normally grants.
-if [ "$(A shell getprop ro.build.version.sdk | tr -d '\r')" -ge 30 ]; then
+if [ "$sdk" -ge 30 ]; then
   A shell appops set androidx.test.services MANAGE_EXTERNAL_STORAGE allow
 fi
 # The fixture app (e2e/fixture: an old-style icon and an icon pack, chat notifications, a media session), built by CI's build
@@ -38,13 +41,15 @@ fi
 FIXTURE_APK=e2e/fixture/build/outputs/apk/debug/fixture-debug.apk
 [ -f "$FIXTURE_APK" ] || { echo "no $FIXTURE_APK: build it with ./gradlew -Pe2e :fixture:assembleDebug" >&2; exit 1; }
 A install -r "$FIXTURE_APK" >/dev/null
-A shell pm grant org.ganimede.fixture android.permission.POST_NOTIFICATIONS
+[ "$sdk" -lt 33 ] || A shell pm grant org.ganimede.fixture android.permission.POST_NOTIFICATIONS
 # Another launcher is HOME while the tests run: Android never restarts Ganimede behind them (the shell sections take the role back)
 A shell cmd role add-role-holder android.app.role.HOME com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
 A shell pm clear org.ganimede.launcher >/dev/null # the first test is clean too; Orchestrator clears between the following ones
 scales=$(for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings get global $k | tr -d '\r'; done | xargs)
 restore() {
   local k v; set -- $scales
+  [ -z "${foreign:-}" ] || rm -rf "$foreign"
+  A uninstall org.ganimede.suggestions >/dev/null 2>&1 || true
   [ ! -f "$FIXTURE_APK" ] || A uninstall org.ganimede.fixture >/dev/null 2>&1 || true
   for k in window_animation_scale transition_animation_scale animator_duration_scale; do
     v=$1; shift; if [ "$v" = null ]; then A shell settings delete global $k >/dev/null; else A shell settings put global $k "$v"; fi
@@ -52,6 +57,18 @@ restore() {
 }
 trap restore EXIT
 trap 'exit 1' INT TERM # a stopped run puts the animations back too
+# The tests install their own plugin state. Keep both APKs on the device, with the foreign build signed by another key.
+suggestions=e2e/suggestions/build/outputs/apk
+for apk in "$suggestions/debug/suggestions-debug.apk" "$suggestions/foreign/suggestions-foreign.apk"; do
+  [ -f "$apk" ] || { echo "no $apk: build -Pe2e :suggestions:assembleDebug :suggestions:assembleForeign" >&2; exit 1; }
+done
+foreign=$(mktemp -d)
+if ! tools/resign.sh "$suggestions/foreign/suggestions-foreign.apk" "$foreign/foreign.apk"; then
+  rm -rf "$foreign"; exit 1
+fi
+A push "$suggestions/debug/suggestions-debug.apk" /data/local/tmp/ganimede-suggestions.apk >/dev/null
+A push "$foreign/foreign.apk" /data/local/tmp/ganimede-suggestions-foreign.apk >/dev/null
+rm -rf "$foreign"
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
 # a class filter leaves the shards without its tests at OK (0 tests); the whole suite must give every shard some
 # the same "OK (N tests)" format is summed by e2e/instrumented-total.sh (the CI total): change both together

@@ -1,1 +1,4 @@
-<resources><string name="app_name">Fixture screen reader</string></resources>
+<resources>
+    <string name="app_name">Fixture screen reader</string>
+    <string name="shortcut_note">Nota fixture</string>
+</resources>

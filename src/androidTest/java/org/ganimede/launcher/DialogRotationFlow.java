@@ -57,7 +57,8 @@ public final class DialogRotationFlow {
 
         device.setOrientationLeft(); // the dialog stays open: MainActivity handles the rotation itself
         ViewConditionIdlingResource.await("the screen did not turn landscape with the Rename dialog open", card,
-                v -> v.isAttachedToWindow() && room(v) > ((View) v.getParent()).getHeight() && !v.isLayoutRequested() && v.getScaleX() == 1);
+                // window focus comes back only when the system rotation transition ends: before that a tap finds no window (CI 48920827281)
+                v -> v.isAttachedToWindow() && v.hasWindowFocus() && room(v) > ((View) v.getParent()).getHeight() && !v.isLayoutRequested() && v.getScaleX() == 1);
         int margin = dp(card, 24);
         assertEquals("landscape: the Rename card kept the portrait width instead of a landscape card's (room " + room(card) + " px)",
                 expected(card), card.getWidth());

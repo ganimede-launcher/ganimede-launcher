@@ -11,3 +11,10 @@ if (providers.gradleProperty('e2e').present) {
     include ':fixture'
     project(':fixture').projectDir = file('e2e/fixture')
 }
+
+// Test-only stand-in for the Ganimede Suggestions plugin (e2e/suggestions, issue 273), only with -Pe2e: same package and
+// provider as the real one, canned rows instead of the network. Never built, installed or shipped otherwise.
+if (providers.gradleProperty('e2e').present) {
+    include ':suggestions'
+    project(':suggestions').projectDir = file('e2e/suggestions')
+}

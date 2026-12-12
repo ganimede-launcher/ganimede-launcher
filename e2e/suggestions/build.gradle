@@ -1,0 +1,30 @@
+// Test-only stand-in for Ganimede Suggestions (issue 273, never shipped): the real plugin's package, permission, provider
+// and icons, with canned rows instead of the network (SuggestProvider). Two builds:
+// - debug: the permission is signature-level and the APK is signed like Ganimede's debug build, so Ganimede gets it;
+// - foreign: the permission is normal, so Android lets Ganimede in, and tools/resign.sh signs it with a throwaway key:
+//   only Ganimede's own checkSignatures can stop it (CONTRACT §1, "Caller's own check").
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'org.ganimede.suggestions'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.ganimede.suggestions'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.0.1'
+        manifestPlaceholders = [usePermissionLevel: 'signature']
+    }
+    buildTypes {
+        foreign {
+            initWith debug
+            manifestPlaceholders = [usePermissionLevel: 'normal']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds false }
+}

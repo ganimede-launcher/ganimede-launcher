@@ -8,4 +8,20 @@
     <item type="id" name="configuration_second" />
     <item type="id" name="configuration_ok" />
     <item type="id" name="configuration_cancel" />
+    <item type="id" name="feed_title" />
+    <item type="id" name="feed_source_1" />
+    <item type="id" name="feed_headline_1" />
+    <item type="id" name="feed_date_1" />
+    <item type="id" name="feed_source_2" />
+    <item type="id" name="feed_headline_2" />
+    <item type="id" name="feed_date_2" />
+    <item type="id" name="feed_source_3" />
+    <item type="id" name="feed_headline_3" />
+    <item type="id" name="feed_date_3" />
+    <item type="id" name="feed_source_4" />
+    <item type="id" name="feed_headline_4" />
+    <item type="id" name="feed_date_4" />
+    <item type="id" name="feed_source_5" />
+    <item type="id" name="feed_headline_5" />
+    <item type="id" name="feed_date_5" />
 </resources>

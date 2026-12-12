@@ -1,7 +1,8 @@
 """Packer checks: python3 -I tools/icons/test_pack.py (from app/).
 
-The Java decoder tests (IconSetTest, IconIndexTest) read the fixture packed from src/test/resources/icons;
-after changing the packer or those SVGs, rewrite it with: python3 -I tools/icons/test_pack.py write
+The Java decoder tests (IconSetTest, AssetCopyTest) read the fixture packed from src/test/resources/icons, never committed
+(no binaries in the source, CLAUDE.md rule 29): Gradle's iconFixture task writes it before coreTest with
+python3 -I tools/icons/test_pack.py write build/icons/icons-fixture.bin
 """
 import os
 import struct
@@ -269,14 +270,10 @@ class PackTest(unittest.TestCase):
             pack.checked_out(os.path.dirname(HERE), pack.CATEGORIES_COMMIT, "Category dataset")
         self.assertIn("pinned commit", str(e.exception.code))
 
-    def test_fixture_is_current(self):
-        with open(os.path.join(FIXTURE, "icons-fixture.bin"), "rb") as f:
-            self.assertEqual(f.read(), fixture_bytes(), "rewrite it: python3 -I tools/icons/test_pack.py write")
-
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["write"]:
-        with open(os.path.join(FIXTURE, "icons-fixture.bin"), "wb") as f:
+    if sys.argv[1:2] == ["write"] and len(sys.argv) == 3:
+        with open(sys.argv[2], "wb") as f:
             f.write(fixture_bytes())
     else:
         unittest.main()

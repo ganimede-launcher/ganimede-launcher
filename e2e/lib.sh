@@ -31,7 +31,27 @@ command -v magick >/dev/null && command -v compare >/dev/null || { echo "ImageMa
 fixture_install() {
   local apk="$HERE/fixture/build/outputs/apk/debug/fixture-debug.apk" out
   if [ ! -f "$apk" ] || [ -n "$(find "$HERE/fixture/src" "$HERE/fixture/build.gradle" -newer "$apk" -type f -print -quit)" ]; then
-    out=$("$HERE/../gradlew" -p "$HERE/.." -q -Pe2e :fixture:assembleDebug 2>&1) || { echo "$out" | tail -30 >&2; return 1; } # gradle's own words
+    out=$(flock /tmp/ganimede-gradle.lock "$HERE/../gradlew" -p "$HERE/.." -q -Pe2e :fixture:assembleDebug 2>&1) || { echo "$out" | tail -30 >&2; return 1; } # gradle's own words
+  fi
+  A install -r "$apk" >/dev/null
+}
+# The test Suggestions plugin: each state starts without the previous package (the foreign key cannot update it).
+suggestions_install() { # debug (same key), foreign (another key, normal permission), absent
+  emu_only "replace the Suggestions test plugin" || return 1
+  local variant=${1:-debug} apk out signed
+  case "$variant" in debug|foreign|absent) ;; *) echo "unknown Suggestions state: $variant" >&2; return 1;; esac
+  A uninstall org.ganimede.suggestions >/dev/null 2>&1 || true
+  defer "A uninstall org.ganimede.suggestions"
+  [ "$variant" != absent ] || return 0
+  apk="$HERE/suggestions/build/outputs/apk/$variant/suggestions-$variant.apk"
+  if [ ! -f "$apk" ] || [ -n "$(find "$HERE/suggestions/src" "$HERE/suggestions/build.gradle" -newer "$apk" -type f -print -quit)" ]; then
+    out=$(flock /tmp/ganimede-gradle.lock "$HERE/../gradlew" -p "$HERE/.." -q -Pe2e :suggestions:assembleDebug :suggestions:assembleForeign 2>&1) \
+      || { echo "$out" | tail -30 >&2; return 1; }
+  fi
+  if [ "$variant" = foreign ]; then
+    signed=$(mktemp -d)
+    "$HERE/../tools/resign.sh" "$apk" "$signed/foreign.apk" && A install -r "$signed/foreign.apk" >/dev/null
+    out=$?; rm -rf "$signed"; return "$out"
   fi
   A install -r "$apk" >/dev/null
 }

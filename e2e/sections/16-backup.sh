@@ -1,4 +1,4 @@
-emu_only "backup: uninstalls the launcher and turns the screen" || return 0
+emu_only "backup: writes a file to Downloads and replaces the settings" || return 0
 # Backup & restore through the system file picker (DocumentsUI): the file is written to Downloads, restoring it brings a
 # changed setting back, this phone's own state (stack, wx) survives. A file that is not a backup changes nothing:
 # SettingsPagesFlow#aBrokenBackupFromTheWizardsFirstStepChangesNothing (issue 204).
@@ -47,7 +47,8 @@ echo "$json" | grep -q '"app": "ganimede-launcher"' && ok "the file says it is a
 echo "$json" | tr -d ' \n' | grep -q '"fav_gap":{"t":"i","v":12}' && ok "the file holds fav_gap = 12" || ko "fav_gap missing from the file"
 [[ $json == *'\"bg\":-2093040'* && $json == *'\"alpha\":73'* && $json == *'\"cols\":4'* ]] \
   && ok "the file holds the folder's exact bg, alpha and cols overrides" || ko "folder look missing from the file"
-echo "$json" | grep -q 'widgets' && ko "this phone's folder widget ids leaked into the file" || ok "folder widget ids are not in the file"
+# No widget id in the file (issue 005), now that it holds "panel_widgets" and folders' "providers" (issue 274, rule 27):
+# BackupTest.testTheUsersRealHomeKeepsItsWidgetsThroughAFile and BackupWidgetRestoreFlow#theFileHoldsProvidersNeverWidgetIds
 
 step "Backup: restore brings the changed setting back, keeps this phone's state"
 need_backup
@@ -61,36 +62,12 @@ shot 41-backup-restored
 restored_folder_look() { local f; f=$(pref folder:x | sed 's/&quot;/"/g'); [[ $f == *'"bg":-2093040'* && $f == *'"alpha":73'* && $f == *'"cols":4'* ]]; }
 wait_until 10 restored_folder_look && ok "restore returns the folder's exact bg, alpha and cols overrides" \
   || ko "restored folder:x = $(pref folder:x)"
-state_unchanged && ok "stack and wx survived the restore" || ko "after restore: stack='$(pref stack)' wx='$(live_pref wx)'"
+# A file with "panel_widgets" replaces the panel (issue 274, point 4), the weather stays (rule 27): BackupTest.
+# testAnOldFileWithoutPanelWidgetsKeepsThePhonesPanel, testThisPhonesOwnStateSurvivesARestore
 [ "$(A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"')" = 1 ] && ok "still onboarded" || ko "onboarded lost"
 
-step "Backup: restore from the first wizard step"
-need_backup
-onboarded() { A exec-out run-as $PK cat shared_prefs/ganimede.xml | grep -c 'name="onboarded" value="true"'; }
-first_step_restore() { # first_step_restore name: clean install → Italian → Restore → pick the file → confirm
-  fresh_wizard; tap "Italiano"; expect "Benvenuto in Ganimede"
-  tap "Ripristina un backup"
-  [ -z "${ROTATE:-}" ] || { A shell settings put system accelerometer_rotation 0; A shell settings put system user_rotation 1; } # turn the screen with the picker open
-  pick_file "$1" || return 1
-  wait_until 8 has "Ripristinare il backup?" || { ko "no confirmation dialog for $1"; return 1; }
-  tap "Ripristina"
-}
-# Ganimede is not the home app on this install, so a restore goes on to the "home app" step; the restored prefs are already saved.
-restored_to_home_step() { # restored_to_home_step what
-  expect "Rendila la tua Home" && ok "$1: lands on the home-app step, not on the home" || ko "$1: not on the home-app step"
-  wait_until 10 gap_back && ok "$1: fav_gap is 12 from the restored backup" || ko "$1: fav_gap = $(pref fav_gap)"
-  [ -n "$(pref folder:x)" ] && ok "$1: folder:x restored" || ko "$1: folder:x missing"
-  hasnt "Indietro" && ok "$1: no Back on the home-app step (nothing behind it)" || ko "$1: Back shown on the home-app step"
-  tap "Avanti"; wait_until 10 focus && ok "$1: home in front after the home-app step" || ko "$1: home not in front"
-  hasnt "Avanti" && ok "$1: no wizard step on screen" || ko "$1: still in the wizard"
-  [ "$(onboarded)" = 1 ] && ok "$1: onboarded" || ko "$1: onboarded missing"
-}
-first_step_restore ganimede-backup.json
-restored_to_home_step "restore"
-
-# The screen turns while the file picker is open: the wizard comes back on its first step and the restore still goes through.
-ROTATE=1 first_step_restore ganimede-backup.json
-restored_to_home_step "restore after a rotation"
-A shell settings put system user_rotation 0; A shell settings put system accelerometer_rotation 1
+# "Backup: restore from the first wizard step", with and without a rotation while the picker is open, became (issue 274,
+# rule 27) SettingsOpenTest.testARestoreFromTheWizardGoesOnToTheHomeStepOrEnds and BackupWizardRestoreFlow: the
+# "Backup ripristinato" window now comes first, over the step (Specifica point 8).
 
 A shell rm -f $BK

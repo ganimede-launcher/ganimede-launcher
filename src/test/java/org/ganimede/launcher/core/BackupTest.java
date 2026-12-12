@@ -3,10 +3,21 @@ package org.ganimede.launcher.core;
 import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
+import java.util.zip.CRC32;
+
+import javax.imageio.ImageIO;
 
 public class BackupTest {
     public static void testTheWidgetPanelSwitchTravelsAndRestoresAsABoolean() {
@@ -150,6 +161,19 @@ public class BackupTest {
                 && !Backup.fits("panel_alpha", -1) && !Backup.fits("panel_alpha", 101),
                 "panel opacity is from zero to one hundred percent");
         yes(Backup.restorable("panel_bg") && Backup.travels("panel_alpha"), "both come back from a file");
+    }
+
+    /** Issue 273: the Suggestions switch is this phone's consent: never in a file, a theme or Customize's undo. */
+    public static void testTheSuggestionsSwitchNeverTravels() {
+        yes(!Backup.travels("web_suggestions"), "not written to a backup file");
+        yes(!Backup.restorable("web_suggestions"), "not taken from someone else's file");
+        yes(!List.of(Preferences.THEME_KEYS).contains("web_suggestions"), "not in a pasted theme");
+        yes(!Preferences.UNDO_KEYS.contains("web_suggestions"), "not undone by Customize");
+    }
+
+    public static void testARestoreKeepsThisPhonesSuggestionsSwitch() {
+        eq(Map.of("web_suggestions", true), Backup.kept(Map.of("web_suggestions", true)), "the consent given on this phone stays");
+        eq(Map.of(), Backup.kept(Map.of("web_suggestions", "true")), "a value that is not a switch is not carried over");
     }
 
     /**
@@ -549,5 +573,364 @@ public class BackupTest {
         yes(!Backup.restorable(k), k + ": nor read from one");
         yes(!Backup.kept(Map.of(k, new Preferences.WaitingMove("wid", "12").stored())).containsKey(k),
                 k + ": a restore drops it, as it frees the folder's widget it names");
+    }
+    public static void testPhotoEngineTravelsAndRestoresLikeTheWebEngine() {
+        eq("s", Backup.typeOf("photo_engine"), "known textual preference");
+        yes(Backup.travels("photo_engine") && Backup.restorable("photo_engine"), "written and restored");
+        for (String engine : new String[]{"None", "Google Lens", "Bing", "TinEye"}) {
+            yes(Backup.fits("photo_engine", engine), "accepted: " + engine);
+            eq(java.util.Map.of("photo_engine", engine), roundTrip(java.util.Map.of("photo_engine", engine)), "round trip");
+        }
+    }
+
+    public static void testPhotoEngineRejectsNonTextualBackupValues() {
+        yes(Backup.fits("photo_engine", "Bing"), "the key must exist before testing its type guard");
+        for (Object bad : new Object[]{true, 1, 1f, java.util.Set.of("Bing")})
+            yes(!Backup.fits("photo_engine", bad), "refuse " + bad);
+        yes(!Backup.fits("photo_engine", null), "refuse null");
+    }
+
+
+    // ---- issue 274: the widgets (provider, height, place; never an id) and the button's own image travel in the file.
+    // Expected API (Specifica approvata, points 1-6), in core so the decisions are tested here:
+    //   "panel_widgets": a value like "stack" with providers for ids, type "s", travels, fits;
+    //   Backup.widgetsToFile(String stored, Map<Integer, String> providers): stored widgets ("id[:height]", "," and "|") with each
+    //     id as its provider (ComponentName.flattenToShortString()); an id with no provider (work profile, gone) left out.
+    //     A folder's "widgets" go through it as one page: String.join(",", widgets), the result split on "," for "providers".
+    //   Backup.widgetsFromFile(String fromFile, List<Integer> ids): each provider, in order, as the id bound for it.
+    //   Backup.widgetsWithinLimits(String panelWidgets, List<List<String>> folderProviders): the raw values, before any parsing.
+    //   Backup.panel(String oldStack, Map<String, ?> restored) -> Backup.Panel(String stack, List<Integer> freed).
+    //   Backup.images(String fabIcon, byte[] fabIconFile) -> Map<String, String>, the file's "images" (base64).
+    //   Backup.buttonImage(Map<String, Object> values, Map<String, String> images, boolean imageOnPhone) -> Backup.ButtonImage(values,
+    //     byte[] png); imageOnPhone: fab-icon.png exists on this phone (user, 12/12, lot defect 11).
+
+    private static final String FIXTURE = "org.ganimede.fixture/.";
+    private static final String FEED = FIXTURE + "FeedWidget", CHOICE = FIXTURE + "ChoiceWidget", WIDE = FIXTURE + "WideWidget",
+            FIXED = FIXTURE + "FixedWidget";
+
+    /**
+     * Rule 25: the user's real Home, from their backup "semplice" (12/12) with every personal value replaced by a neutral one
+     * of the same shape: 5 folders (4 among the favourites, one further down) and the button's pop-up (folder:button), the
+     * button with its own image, square badges coloured by count without a bubble colour, and the panel of the user's
+     * screenshot: 2 pages, the first one tall list widget. Apps, shortcuts and widgets are the e2e fixture's.
+     */
+    static final Map<String, Object> USERS_HOME = new HashMap<>();
+    /** This phone's widget ids in that Home and their providers, as AppWidgetManager names them. */
+    static final Map<Integer, String> USERS_PROVIDERS = Map.of(12, FEED, 15, CHOICE, 13, WIDE, 14, FIXED);
+    /** The panel: the tall feed (648 dp, as tall as the screenshot's) alone on page 1, a widget at its natural height on page 2. */
+    static final String USERS_STACK = "12:648|15";
+    /** The widgets of the folder holding one (the WideWidget, resized) and of the button's pop-up (the FixedWidget, natural). */
+    static final List<String> USERS_FOLDER_WIDGETS = List.of("13:200"), USERS_BUTTON_WIDGETS = List.of("14");
+
+    static {
+        String app = "\"" + FIXTURE + "Open\"", mono = "\"" + FIXTURE + "Mono\"";
+        USERS_HOME.put("fav", FIXTURE + "Open\n" + FIXTURE + "Mono\nf:1001\nf:1002\nf:1003\nf:1004\n" + FIXTURE + "TwoTone\ns:fixture-shortcut\nf:1005");
+        for (int f = 1001; f <= 1004; f++)
+            USERS_HOME.put("folder:" + f, "{\"name\":\"Cartella " + (f - 1000) + "\",\"where\":\"fav\",\"apps\":[" + app + "," + mono + "]}");
+        USERS_HOME.put("folder:1005", "{\"name\":\"Cartella 5\",\"apps\":[" + app + "]}");
+        USERS_HOME.put("folder:button", "{\"name\":\"Pulsante\",\"apps\":[" + app + "," + mono + "]}");
+        USERS_HOME.put("stack", USERS_STACK);
+        USERS_HOME.put("fab", true);
+        USERS_HOME.put("fab_icon", "custom");
+        USERS_HOME.put("fab_tap", "popup");
+        USERS_HOME.put("fab_double", "torch");
+        USERS_HOME.put(ButtonSize.KEY, 56);
+        USERS_HOME.put(BadgeLook.SHAPE_KEY, "square");
+        USERS_HOME.put(BadgeLook.BY_COUNT_KEY, true);
+        USERS_HOME.put(BadgeLook.BUBBLE_KEY, 0);
+        USERS_HOME.put("accent", -986896);
+        USERS_HOME.put("clock_style", "basic");
+        USERS_HOME.put("font", "sans-serif-condensed");
+        USERS_HOME.put("folder_cols", 3);
+        USERS_HOME.put("folder_icon", 60);
+        USERS_HOME.put("folder_bg", 1);
+        USERS_HOME.put("folder_alpha", 45);
+        USERS_HOME.put(WidgetPages.ALPHA_KEY, 64);
+        USERS_HOME.put(WidgetPages.BACKGROUND_KEY, 0);
+        USERS_HOME.put("icon_size", 40);
+        USERS_HOME.put("label_scale", 80);
+        USERS_HOME.put("blur_on", true);
+        USERS_HOME.put("blur", 8);
+        USERS_HOME.put("dim", 60);
+        USERS_HOME.put("event_preview", false);
+        USERS_HOME.put("contacts_search", true);
+        USERS_HOME.put("lang", "it");
+        USERS_HOME.put("onboarded", true);
+        USERS_HOME.put("m_placed", true);
+        USERS_HOME.put("m_fab_x", 312);
+        USERS_HOME.put("m_fab_y", 788);
+    }
+
+    /** Rule 25, the first test of issue 274: the user's Home written to a file and read back keeps every widget in its place. */
+    public static void testTheUsersRealHomeKeepsItsWidgetsThroughAFile() {
+        for (Map.Entry<String, Object> e : USERS_HOME.entrySet())
+            if (Backup.travels(e.getKey())) yes(Backup.fits(e.getKey(), e.getValue()), e.getKey() + " of the user's Home comes back from the file");
+        yes(!Backup.travels("stack"), "the panel's ids are still not written (issue 005)");
+        eq("s", Backup.typeOf("panel_widgets"), "the panel's widgets are a text value of the file");
+        yes(Backup.travels("panel_widgets") && Backup.restorable("panel_widgets"), "panel_widgets is written to the file and read back");
+
+        String panel = Backup.widgetsToFile(USERS_STACK, USERS_PROVIDERS);
+        eq(FEED + ":648|" + CHOICE, panel, "the file's panel: the feed at 648 dp alone on page 1, page 2's widget at its natural height");
+        yes(Backup.fits("panel_widgets", panel), "and that value comes back from the file");
+        String folder = Backup.widgetsToFile(String.join(",", USERS_FOLDER_WIDGETS), USERS_PROVIDERS);
+        String button = Backup.widgetsToFile(String.join(",", USERS_BUTTON_WIDGETS), USERS_PROVIDERS);
+        eq(WIDE + ":200", folder, "the folder's \"providers\": the WideWidget with its 200 dp");
+        eq(FIXED, button, "the button pop-up's \"providers\": the FixedWidget at its natural height");
+        for (String written : new String[]{panel, folder, button})
+            for (String entry : written.split("[,|]"))
+                yes(WidgetPages.appWidgetId(entry) < 0, "no AppWidget id in the file (issue 005): " + entry);
+        yes(Backup.widgetsWithinLimits(panel, List.of(List.of(folder), List.of(button))), "the user's widgets are far inside the limits");
+
+        // Read back on a cleared phone: the host binds each provider in the file's order and gives it a new id.
+        eq(List.of(FEED, CHOICE), WidgetPages.ids(WidgetPages.parse(panel)), "the providers to bind, in the panel's order");
+        eq("21:648|22", Backup.widgetsFromFile(panel, List.of(21, 22)), "the same pages, order and heights with the new ids");
+        eq("23:200", Backup.widgetsFromFile(folder, List.of(23)), "the folder gets its widget back with its height");
+        eq("24", Backup.widgetsFromFile(button, List.of(24)), "the button's pop-up gets its widget back");
+    }
+
+    /** Point 2: a widget of another profile (work), or one whose provider is gone, has no provider: left out, never written as an id. */
+    public static void testAWidgetWithoutAProviderIsLeftOutOfTheFile() {
+        eq(FEED + ":648", Backup.widgetsToFile("12:648|99", USERS_PROVIDERS), "id 99 (work profile) is not written; its page, now empty, goes");
+        eq("", Backup.widgetsToFile("", USERS_PROVIDERS), "an empty panel is written as an empty value");
+        eq("", Backup.widgetsToFile("99,98", USERS_PROVIDERS), "a panel of only work widgets is written empty");
+    }
+
+    /** Point 6: at most 64 widgets in the whole file; a provider "package/class" of at most 256 characters; heights 0-4000 dp. */
+    public static void testAWidgetFromAFileIsAProviderWithinTheLimits() {
+        List<String> forty = java.util.Collections.nCopies(40, FEED), twentyFour = java.util.Collections.nCopies(24, WIDE);
+        yes(Backup.widgetsWithinLimits(String.join(",", forty), List.of(twentyFour)), "40 in the panel and 24 in a folder: 64, the limit, come back");
+        yes(!Backup.widgetsWithinLimits(String.join(",", forty) + "|" + FEED, List.of(twentyFour)), "65 widgets: the whole file is refused");
+        yes(!Backup.widgetsWithinLimits("", List.of(java.util.Collections.nCopies(65, WIDE))), "65 widgets all in folders: refused too");
+
+        String pkg = "org.example.", cls = "/.W";
+        String at256 = pkg + "a".repeat(256 - pkg.length() - cls.length()) + cls;
+        eq(256, at256.length(), "fixture: a provider of 256 characters");
+        yes(Backup.widgetsWithinLimits(at256, List.of()), "a provider of 256 characters comes back");
+        yes(!Backup.widgetsWithinLimits("a" + at256, List.of()), "257 characters: the whole file is refused");
+        yes(!Backup.widgetsWithinLimits("org.example.Widget", List.of()), "no \"/\": not a provider, refused");
+        yes(!Backup.widgetsWithinLimits("1234", List.of()), "only digits, an old file's AppWidget id: refused");
+        yes(!Backup.widgetsWithinLimits("1234:200", List.of()), "an old id with a height: refused");
+        yes(!Backup.widgetsWithinLimits("", List.of(List.of("1234"))), "an old id among a folder's providers: refused");
+        yes(!Backup.widgetsWithinLimits("org.example/.W;rm", List.of()), "a character no class name has: refused");
+        yes(Backup.widgetsWithinLimits("org.example/org.example.Outer$Inner", List.of()), "a nested class ($) is a real provider");
+
+        yes(Backup.widgetsWithinLimits(FEED + ":0," + FEED + ":4000", List.of()), "heights 0 (natural) and 4000 dp come back");
+        yes(!Backup.widgetsWithinLimits(FEED + ":-1", List.of()), "height -1: refused");
+        yes(!Backup.widgetsWithinLimits(FEED + ":4001", List.of()), "height 4001: refused");
+        yes(!Backup.widgetsWithinLimits(FEED + ":abc", List.of()), "a height that is not a number: refused");
+        yes(!Backup.widgetsWithinLimits("", List.of(List.of(WIDE + ":4001"))), "a folder widget 4001 dp tall: refused");
+
+        yes(Backup.widgetsWithinLimits(null, List.of()), "an old file, without panel_widgets and folders without providers, comes back");
+        yes(Backup.widgetsWithinLimits("", List.of()), "an empty panel comes back");
+        yes(!List.of(Preferences.THEME_KEYS).contains("panel_widgets"), "a pasted theme never brings widgets");
+    }
+
+    /** Point 4: an old file leaves this phone's panel alone; a file with panel_widgets replaces it and frees the old ids. */
+    public static void testAnOldFileWithoutPanelWidgetsKeepsThePhonesPanel() {
+        Backup.Panel old = Backup.panel("101:180,103|102", Map.of("fav", "a/.A"));
+        eq("101:180,103|102", old.stack(), "a file without panel_widgets: the panel stays as it is, as today");
+        eq(List.of(), old.freed(), "and none of its widgets is freed");
+
+        Backup.Panel emptied = Backup.panel("101:180,103|102", Map.of("panel_widgets", ""));
+        eq("", emptied.stack(), "a file with an empty panel_widgets: the panel is emptied");
+        eq(List.of(101, 103, 102), emptied.freed(), "and its old ids are given back, to be freed after the commit");
+
+        Backup.Panel replaced = Backup.panel("7", Map.of("panel_widgets", FEED + ":648"));
+        eq("", replaced.stack(), "a file with widgets: nothing of the old panel stays until the file's are bound");
+        eq(List.of(7), replaced.freed(), "the old widget is freed");
+        eq(List.of(), Backup.panel(null, Map.of("panel_widgets", "")).freed(), "a phone with no panel: nothing to free");
+    }
+
+    /**
+     * The issuer's bug (SettingsBackup.java:91-98, :107-108): a restore frees this phone's folder widgets, so even on the same
+     * phone they were lost. With "providers" in the file, a file made on this phone gives the folder and the button's pop-up
+     * their widgets back, in order and with their heights, under the ids bound for them.
+     */
+    public static void testARestoreOnTheSamePhoneGivesTheFoldersTheirWidgetsBack() {
+        Map<Integer, String> providers = Map.of(13, WIDE, 16, CHOICE, 14, FIXED);
+        String folder = Backup.widgetsToFile("13:200,16", providers), button = Backup.widgetsToFile("14", providers);
+        eq(WIDE + ":200," + CHOICE, folder, "a folder's two widgets in the file, in order, the first resized");
+        eq(List.of(13, 16, 14), Backup.folderWidgetIds(List.of(List.of("13:200", "16"), List.of("14"))), "the phone's old ids are freed, as today");
+        eq("31:200,32", Backup.widgetsFromFile(folder, List.of(31, 32)), "the folder has its two widgets again");
+        eq("33", Backup.widgetsFromFile(button, List.of(33)), "the button's pop-up has its widget again");
+    }
+
+    /** Point 5: the button's own image goes in the file's "images" (base64) and comes back as the same bytes. */
+    public static void testTheButtonImageTravelsInTheFile() throws IOException {
+        byte[] png = png(192, 192, false);
+        Map<String, String> images = Backup.images("custom", png);
+        eq(Set.of("fab_icon"), images.keySet(), "the file's \"images\" holds the button's image");
+        yes(Arrays.equals(png, Base64.getDecoder().decode(images.get("fab_icon"))), "images.fab_icon is fab-icon.png's bytes in base64");
+        eq(Map.of(), Backup.images("gray", png), "a drawn choice: no image in the file");
+        eq(Map.of(), Backup.images("custom", null), "custom without fab-icon.png on this phone: no image in the file");
+
+        Map<String, Object> values = new HashMap<>(Map.of("fab_icon", "custom", "fab_tap", "popup"));
+        Backup.ButtonImage back = Backup.buttonImage(new HashMap<>(values), images, false);
+        yes(back.png() != null && Arrays.equals(png, back.png()), "the restore gives back the same bytes to write to fab-icon.png");
+        eq(values, back.values(), "fab_icon stays custom and the other values are untouched");
+    }
+
+    /** Point 5: an image from a file is a PNG of at most 256 KB and 512x512, its size read before decoding; refused: Predefinita. */
+    public static void testAButtonImageFromAFileIsCheckedBeforeUse() throws IOException {
+        Map<String, Object> file = new HashMap<>(Map.of("fab_icon", "custom", "fab_tap", "popup", BadgeLook.SHAPE_KEY, "square", "fav", "a/.A"));
+        Map<String, Object> asDefault = new HashMap<>(file);
+        asDefault.put("fab_icon", "default");
+        byte[] small = png(192, 192, false);
+        Map<String, byte[]> refused = new java.util.LinkedHashMap<>();
+        refused.put("text, not a PNG", "not an image at all".getBytes(StandardCharsets.UTF_8));
+        refused.put("a GIF", "GIF89a\u0001\u0000\u0001\u0000".getBytes(StandardCharsets.ISO_8859_1));
+        refused.put("only the PNG signature", Arrays.copyOf(small, 8));
+        refused.put("a PNG cut inside its header", Arrays.copyOf(small, 20));
+        byte[] noise = png(512, 512, true);
+        yes(noise.length > 256 * 1024, "fixture: 512x512 of noise is over 256 KB (" + noise.length + " bytes)");
+        refused.put("a PNG over 256 KB (512x512 of noise)", noise);
+        refused.put("a PNG of 513x512", png(513, 512, false));
+        refused.put("a PNG of 512x513", png(512, 513, false));
+        refused.put("a header declaring 100000x100000 (a decompression bomb)", withSize(small, 100_000, 100_000));
+        refused.put("a header declaring 0x192", withSize(small, 0, 192));
+        refused.put("a header declaring a negative width", withSize(small, -1, 192));
+        refused.put("a PNG one byte over 256 KB", padded(small, 256 * 1024 + 1));
+        for (Map.Entry<String, byte[]> bad : refused.entrySet()) {
+            Backup.ButtonImage back = Backup.buttonImage(new HashMap<>(file), Map.of("fab_icon", Base64.getEncoder().encodeToString(bad.getValue())), false);
+            eq(null, back.png(), bad.getKey() + ": refused, nothing written to fab-icon.png");
+            eq(asDefault, back.values(), bad.getKey() + ": fab_icon comes back as default, the other values as in the file");
+        }
+        eq(asDefault, Backup.buttonImage(new HashMap<>(file), Map.of("fab_icon", "@@@ not base64 @@@"), false).values(), "text that is not base64: default");
+        eq(asDefault, Backup.buttonImage(new HashMap<>(file), Map.of(), false).values(), "custom without an image in the file (an old file), no fab-icon.png on this phone: default");
+
+        byte[] edge = padded(small, 256 * 1024);
+        eq(256 * 1024, edge.length, "fixture: a PNG of exactly 256 KB");
+        yes(ImageIO.read(new java.io.ByteArrayInputStream(edge)) != null, "fixture: grown by a text chunk, still a PNG that decodes");
+        yes(Arrays.equals(edge, Backup.buttonImage(new HashMap<>(file), Map.of("fab_icon", Base64.getEncoder().encodeToString(edge)), false).png()),
+                "a PNG of exactly 256 KB comes back");
+        byte[] largest = png(512, 512, false);
+        yes(Arrays.equals(largest, Backup.buttonImage(new HashMap<>(file), Map.of("fab_icon", Base64.getEncoder().encodeToString(largest)), false).png()),
+                "a PNG of 512x512 comes back");
+    }
+
+    /**
+     * Review defect 5: the Specifica refuses an image that does not decode, only fab_icon back to default. A file whose header
+     * is right but whose image is not there passed: written as fab-icon.png, "custom" kept, and nothing shown on the button.
+     */
+    public static void testAButtonImageWithARightHeaderButNoImageIsRefused() throws IOException {
+        Map<String, Object> file = new HashMap<>(Map.of("fab_icon", "custom", "fab_tap", "popup", "fav", "a/.A"));
+        Map<String, Object> asDefault = new HashMap<>(file);
+        asDefault.put("fab_icon", "default");
+        byte[] small = png(192, 192, false);
+        byte[] fake = ByteBuffer.allocate(24).put(Arrays.copyOf(small, 8)).putInt(13).put("IHDR".getBytes(StandardCharsets.US_ASCII))
+                .putInt(192).putInt(192).array();
+        byte[] wrongCrc = small.clone();
+        wrongCrc[29] ^= 0x01; // IHDR's CRC, right after its 13 bytes
+        Map<String, byte[]> refused = new java.util.LinkedHashMap<>();
+        refused.put("24 bytes: the signature, IHDR and its size, nothing else", fake);
+        refused.put("the signature and a whole IHDR with its CRC, no IDAT and no IEND", Arrays.copyOf(small, 33));
+        refused.put("a PNG without its IEND", Arrays.copyOf(small, small.length - 12));
+        refused.put("a PNG whose IHDR CRC is wrong", wrongCrc);
+        for (Map.Entry<String, byte[]> bad : refused.entrySet()) {
+            Backup.ButtonImage back = Backup.buttonImage(new HashMap<>(file), Map.of("fab_icon", Base64.getEncoder().encodeToString(bad.getValue())), false);
+            eq(null, back.png(), bad.getKey() + ": refused, nothing written to fab-icon.png");
+            eq(asDefault, back.values(), bad.getKey() + ": only fab_icon comes back as default, the other values as in the file");
+        }
+    }
+
+    /** Point 9, a guard green today: the user's badge look passes fits and travels; badges lost after a restore are a permission. */
+    public static void testTheRealHomesBadgeLookComesBack() {
+        for (String k : new String[]{BadgeLook.SHAPE_KEY, BadgeLook.BY_COUNT_KEY, BadgeLook.BUBBLE_KEY}) {
+            yes(Backup.travels(k), k + " is written to the file");
+            Object v = USERS_HOME.get(k);
+            yes(Backup.fits(k, Backup.untag(Backup.tag(v), v)), k + " = " + v + " of the user's file comes back");
+        }
+        BadgeLook back = BadgeLook.read(USERS_HOME);
+        eq("square", back.shape(), "square badges");
+        eq(true, back.byCount(), "coloured by the number of notifications");
+        eq(0, back.bubble(), "the bubble's colour Automatic");
+    }
+
+    // ---- issue 274, the lot's single list of defects (rule 22). Expected API:
+    //   Backup.WIDGETS_LEFT_OUT ("widgets_left_out", type "i", 0-64, travels): how many widgets the file could not hold;
+    //   Backup.leftOut(String stored, Map<Integer, String> providers): the widgets widgetsToFile leaves out (work profile, gone);
+    //   Backup.stillWaiting(String waiting, String stack): the "id:provider" lines of widgets_waiting whose id the stack keeps.
+
+    /**
+     * Lot defect 3: Specifica point 2, a work-profile widget is not saved and is counted as not restored. Today widgetsToFile
+     * drops it and nothing counts it: on the same phone it disappears from the panel without a word. The count travels in
+     * the file, so the final message says it on this phone and on a new one.
+     */
+    public static void testAWorkProfileWidgetIsCountedAsNotRestored() {
+        eq(1, Backup.leftOut("12:648|15|99", Map.of(12, FEED, 15, CHOICE)), "id 99 (work profile, no provider) is the one left out");
+        eq(0, Backup.leftOut(USERS_STACK, USERS_PROVIDERS), "the user's panel: every widget has its provider, none left out");
+        eq(0, Backup.leftOut("", USERS_PROVIDERS), "an empty panel: none");
+        eq(2, Backup.leftOut("99,98", USERS_PROVIDERS), "a panel of only work widgets: both");
+        yes(Backup.travels(Backup.WIDGETS_LEFT_OUT) && Backup.restorable(Backup.WIDGETS_LEFT_OUT), "the count is written and read back");
+        eq("i", Backup.typeOf(Backup.WIDGETS_LEFT_OUT), "as a number");
+        yes(Backup.fits(Backup.WIDGETS_LEFT_OUT, 0) && Backup.fits(Backup.WIDGETS_LEFT_OUT, 64), "0 to 64, the file's widget limit");
+        yes(!Backup.fits(Backup.WIDGETS_LEFT_OUT, -1) && !Backup.fits(Backup.WIDGETS_LEFT_OUT, 65), "-1 and 65: left out of the restore");
+        yes(!List.of(Preferences.THEME_KEYS).contains(Backup.WIDGETS_LEFT_OUT), "a pasted theme never brings it");
+    }
+
+    /**
+     * Lot defect 5: an old file without panel_widgets keeps this phone's panel (point 4), so the widgets of it still waiting
+     * as placeholders (a refused bind, a setup not done) must keep waiting: their widgets_waiting lines stay. Today the
+     * restore writes only the file's new waits and the placeholders become ids with no widget, pruned.
+     */
+    public static void testAnOldFileKeepsThePanelsWidgetsStillWaiting() {
+        String waiting = "31:org.ganimede.fixture/.SetupWidget\n32:org.ganimede.fixture/.FeedWidget";
+        Backup.Panel kept = Backup.panel("31|40:300", Map.of("fav", "a/.A"));
+        eq("31:org.ganimede.fixture/.SetupWidget", Backup.stillWaiting(waiting, kept.stack()),
+                "the panel's placeholder 31 keeps waiting; 32 was a folder's, whose widgets an old file replaces");
+        eq(waiting, Backup.stillWaiting(waiting, "31,32"), "both in the kept panel: both lines stay, in their order");
+        eq("", Backup.stillWaiting(waiting, Backup.panel("31|40:300", Map.of(Backup.PANEL_WIDGETS, "")).stack()),
+                "a file with panel_widgets replaces the panel: none of its waits stays");
+        eq("", Backup.stillWaiting("", "31"), "nothing was waiting: nothing");
+    }
+
+    /**
+     * Lot defect 11, user 12/12: an old backup with fab_icon = custom and no image restored on a phone where fab-icon.png
+     * still exists keeps "custom" with that image (nothing to write); on a phone without the file it is "default".
+     */
+    public static void testAnOldFileWithCustomAndNoImageKeepsThePhonesOwnImage() {
+        Map<String, Object> file = new HashMap<>(Map.of("fab_icon", "custom", "fab_tap", "popup"));
+        Backup.ButtonImage here = Backup.buttonImage(new HashMap<>(file), Map.of(), true);
+        eq(file, here.values(), "fab-icon.png is on this phone: fab_icon stays custom, the other values as in the file");
+        eq(null, here.png(), "and the phone's own image is left as it is: nothing to write");
+        Map<String, Object> asDefault = new HashMap<>(file);
+        asDefault.put("fab_icon", "default");
+        eq(asDefault, Backup.buttonImage(new HashMap<>(file), Map.of(), false).values(), "no fab-icon.png on this phone: default");
+    }
+
+    /** A real PNG (javax.imageio), of one colour or of seeded noise that does not compress. */
+    private static byte[] png(int width, int height, boolean noise) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Random random = new Random(274);
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) image.setRGB(x, y, noise ? random.nextInt() : 0xFF3060A0);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        yes(ImageIO.write(image, "png", out), "fixture: javax.imageio writes PNG");
+        return out.toByteArray();
+    }
+
+    /** The PNG with its header (IHDR, right after the 8-byte signature) declaring another size, its CRC correct. */
+    private static byte[] withSize(byte[] png, int width, int height) {
+        byte[] out = png.clone();
+        ByteBuffer.wrap(out, 16, 8).putInt(width).putInt(height);
+        CRC32 crc = new CRC32();
+        crc.update(out, 12, 17); // "IHDR" and its 13 bytes
+        ByteBuffer.wrap(out, 29, 4).putInt((int) crc.getValue());
+        return out;
+    }
+
+    /** The PNG grown to {@code size} bytes by a text chunk before IEND (its last 12 bytes): still a valid PNG. */
+    private static byte[] padded(byte[] png, int size) {
+        int data = size - png.length - 12;
+        byte[] text = new byte[data];
+        Arrays.fill(text, (byte) 'a');
+        text[1] = 0; // keyword "a", then the text
+        byte[] type = "tEXt".getBytes(StandardCharsets.US_ASCII);
+        CRC32 crc = new CRC32();
+        crc.update(type);
+        crc.update(text);
+        ByteBuffer out = ByteBuffer.allocate(size);
+        out.put(png, 0, png.length - 12).putInt(data).put(type).put(text).putInt((int) crc.getValue()).put(png, png.length - 12, 12);
+        return out.array();
     }
 }

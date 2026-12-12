@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Issue 274: a manifest shortcut, offered as long as the app is installed; a restored pin of it can be made again. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="fixture_manifest" android:enabled="true" android:shortcutShortLabel="@string/shortcut_note">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="org.ganimede.fixture"
+            android:targetClass="org.ganimede.fixture.Open" />
+    </shortcut>
+</shortcuts>

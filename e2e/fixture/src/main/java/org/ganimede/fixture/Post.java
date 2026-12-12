@@ -32,6 +32,9 @@ import java.io.IOException;
  * than the opened message shows at once (issue 268); (u) a chat of two in texts, Anna's and, third of five, one of the
  * user's own (a null sender, issue 268); (mail) a mail as mail apps post it, no chat: BigTextStyle, the sender as title,
  * the subject as text and again on bigText's first line, then a body longer than the opened message shows at once (issue 271).
+ * (store) the store's photos' chat (issue 272): a greeting and a line saying two voice notes follow, A (30 s) and B (40 s)
+ * carried by those two texts, so no note has a line of its own (user 12/12; a note with no text is dropped from the posted
+ * chat), in Italian or with `--ez english true` in English.
  * `--es mime audio/ogg` sets the notes' type.
  * --ez refuseFirst true refuses arrival; --ez die true kills the source without cancelling its notifications.
  * --ei from k omits the first k messages, as a chat discarding older messages does.
@@ -80,10 +83,12 @@ public final class Post extends BroadcastReceiver {
         Notification.MessagingStyle style = new Notification.MessagingStyle(new Person.Builder().setName("Me").build());
         long now = System.currentTimeMillis();
         String shape = i.getStringExtra("shape"), link = "Offerta https://example.com/a";
+        boolean english = i.getBooleanExtra("english", false);
         if ("g".equals(shape) || "p".equals(shape) || "t".equals(shape))
             Notes.prepareNote(i.getBooleanExtra("refuseFirst", false), "p".equals(shape));
         String[] chat = shape == null ? new String[]{"30", "40"} : switch (shape) {
             case "b" -> new String[]{"Ciao", "30", "40"};
+            case "store" -> english ? new String[]{"Hi!", "Sending you two voice messages"} : new String[]{"Ciao!", "Ti mando due vocali"};
             case "c" -> new String[]{"Ciao", "https://example.com/a", "30", "40"};
             case "d" -> new String[]{link, "30"};
             case "m", "n" -> new String[]{"Ciao", "30", "Dopo"};
@@ -101,13 +106,15 @@ public final class Post extends BroadcastReceiver {
         String[] senders = {"Alfa", "Beta", "Gamma"};
         int upto = Math.min(chat.length, i.getIntExtra("upto", chat.length));
         for (int k = Math.max(0, i.getIntExtra("from", 0)); k < upto; k++) {
-            boolean note = chat[k].matches("\\d+|hang|slow|block|gated|typed");
+            boolean store = "store".equals(shape);
+            String audio = store ? String.valueOf(30 + 10 * k) : chat[k]; // the store's texts carry 30 s and 40 s notes
+            boolean note = store || chat[k].matches("\\d+|hang|slow|block|gated|typed");
             Notification.MessagingStyle.Message m = new Notification.MessagingStyle.Message(
-                    note ? "Nota " + chat[k] : chat[k], now + k,
+                    note && !store ? "Nota " + chat[k] : chat[k], now + k,
                     group ? new Person.Builder().setName(senders[k % senders.length]).build() : "u".equals(shape) && k == 2 ? null : anna);
             if (note && !nouri) {
                 Uri uri = Uri.parse("content://org.ganimede.fixture.notes/"
-                        + (chat[k].matches("\\d+") ? wav(c, Integer.parseInt(chat[k])).getName() : chat[k] + ".wav"));
+                        + (audio.matches("\\d+") ? wav(c, Integer.parseInt(audio)).getName() : audio + ".wav"));
                 if (chat[k].equals("typed") || "p".equals(shape)) wav(c, 30);
                 if (chat[k].equals("slow") || chat[k].equals("gated")) wav(c, 1); // what Notes streams
                 if (("e".equals(shape) || "n".equals(shape)) && k < upto - 1) c.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);

@@ -121,6 +121,9 @@ public final class MotionSideFlow {
     }
 
     private void assertGeometry(Shown shown) {
+        // Measured once its window has the focus, its insets applied and its layout done (as UiThemeFlow.settled)
+        await(shown.panel, "the side panel's window focused, its insets applied and laid out", v -> v.hasWindowFocus()
+                && v.getRootWindowInsets() != null && v.isLaidOut() && !v.getRootView().isLayoutRequested());
         onView(withId(panelId)).check((view, missing) -> {
             if (missing != null) throw missing;
             Rect panel = WidgetPanelKit.bounds(view);
@@ -129,8 +132,8 @@ public final class MotionSideFlow {
             assertTrue("the side panel did not start outside the right edge: " + shown.first[0]
                     + " < " + root.getWidth(), shown.first[0] >= root.getWidth());
             assertEquals("the side panel is not attached to the right edge", root.getWidth(), panel.right);
-            assertEquals("the side panel does not start below the status bar",
-                    insets.getInsets(WindowInsets.Type.statusBars()).top, panel.top);
+            assertEquals("the side panel does not start below the status bar and the camera cutout", // Android keeps a window under both
+                    insets.getInsets(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top, panel.top);
             assertEquals("the side panel does not stop above the navigation bar",
                     root.getHeight() - insets.getInsets(WindowInsets.Type.navigationBars()).bottom, panel.bottom);
         });

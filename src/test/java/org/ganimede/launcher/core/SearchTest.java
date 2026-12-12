@@ -216,6 +216,19 @@ public class SearchTest {
         eq("DuckDuckGo", Search.engine("nope")[0], "an unknown engine falls back to the first");
     }
 
+    /** Issue 273: the results page a typed text or a web suggestion opens. */
+    public static void testUrlEncodesTheTextForTheEngine() {
+        eq("https://search.brave.com/search?q=citt%C3%A0+pi%C3%B9", Search.url("Brave Search", "città più"), "Brave, accents and space encoded");
+    }
+
+    public static void testUrlWithPerplexityStaysOnPerplexity() {
+        eq("https://www.perplexity.ai/search?q=meteo", Search.url("Perplexity", "meteo"), "only its suggestions come from DuckDuckGo");
+    }
+
+    public static void testUrlWithAnUnknownEngineIsDuckDuckGo() {
+        eq("https://duckduckgo.com/?q=meteo", Search.url("Yahoo", "meteo"), "an unknown engine falls back to DuckDuckGo");
+    }
+
     public static void testSortByScoreKeepsEveryItemBestNameFirst() {
         java.util.ArrayList<String> hits = new java.util.ArrayList<>(List.of("Zoom", "Inbox", "Camera", "Calendar"));
         Search.sortByScore(hits, s -> s, "ca");

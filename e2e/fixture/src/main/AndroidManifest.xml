@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <application android:label="Fixture" android:appCategory="news"> <!-- issue 087: the category glyph of an app with no Arcticons icon -->
         <!-- A launcher entry only so the e2e can make it a favourite; opening it shows nothing. -->
         <activity android:name=".Open" android:exported="true" android:theme="@android:style/Theme.NoDisplay"
@@ -11,6 +12,8 @@
             </intent-filter>
             <!-- Also an icon pack (one icon in res/xml/appfilter.xml) so the e2e can open the icon picker's grid. -->
             <intent-filter><action android:name="org.adw.launcher.THEMES" /></intent-filter>
+            <!-- Issue 274: a shortcut the app keeps offering (manifest), which a restore can pin again. -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
         <!-- A second launcher entry with an adaptive icon that has a monochrome layer (issue 079's monochrome fallback). -->
         <activity-alias android:name=".Mono" android:targetActivity=".Open" android:exported="true"
@@ -71,6 +74,8 @@
         </service>
         <receiver android:name=".Media" android:exported="true" android:permission="android.permission.DUMP" />
         <receiver android:name=".Entries" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".Shortcuts" android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".Wallpaper" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- A real wide RemoteViews widget for #154/#157 host bounds and provider-size checks. -->
         <receiver android:name=".WideWidget" android:exported="true" android:label="@string/wide_widget">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
@@ -80,9 +85,18 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/choice_widget" />
         </receiver>
+        <receiver android:name=".FeedWidget" android:exported="true" android:label="Feed">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/feed_widget" />
+        </receiver>
         <receiver android:name=".FixedWidget" android:exported="true" android:label="Widget non riconfigurabile">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/fixed_widget" />
+        </receiver>
+        <!-- Issue 274: a widget that must be set up before it is used (configure, not configuration_optional), as a restore finds it. -->
+        <receiver android:name=".SetupWidget" android:exported="true" android:label="Widget da configurare">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/setup_widget" />
         </receiver>
         <activity android:name=".WidgetConfiguration" android:exported="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
@@ -91,5 +105,8 @@
         <!-- Not exported: only the system's grant (made for notification listeners) lets another app read it, as with chat apps. -->
         <provider android:name=".Notes" android:authorities="org.ganimede.fixture.notes"
             android:exported="false" android:grantUriPermissions="true" />
+        <provider android:name=".Images" android:authorities="org.ganimede.fixture.images"
+            android:exported="false" android:grantUriPermissions="true" />
+        <receiver android:name=".CopyImage" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>

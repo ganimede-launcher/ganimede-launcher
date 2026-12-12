@@ -193,6 +193,23 @@ public class WidgetPagesTest {
                 "all present: nothing changes");
     }
 
+    /**
+     * Issue 274, lot defect 1: a restored widget waiting for Android's bind window (refused, or allowed without "always") or
+     * for its own setup has no AppWidgetProviderInfo yet, but it is not gone: it stays in the stack, as a placeholder, with
+     * its height. Expected API: WidgetPages.keepOnly(pages, Set<String> present, Set<Integer> waiting).
+     */
+    public static void testAWidgetWaitingForItsBindOrSetupStaysInTheStack() {
+        List<List<WidgetPages.Widget>> restored = WidgetPages.parse("21:648|22");
+        eq("21:648|22", WidgetPages.serialize(WidgetPages.keepOnly(restored, java.util.Set.of(), java.util.Set.of(21, 22))),
+                "both restored widgets wait for the bind Android refused: the panel keeps them, pages and the feed's 648 dp too");
+        eq("21:648", WidgetPages.serialize(WidgetPages.keepOnly(restored, java.util.Set.of(), java.util.Set.of(21))),
+                "one waiting, the other gone (its app removed): only the gone one leaves, with its page");
+        eq("21:648|22", WidgetPages.serialize(WidgetPages.keepOnly(restored, java.util.Set.of("22"), java.util.Set.of(21))),
+                "one bound, one still waiting: both stay");
+        eq("", WidgetPages.serialize(WidgetPages.keepOnly(restored, java.util.Set.of(), java.util.Set.of())),
+                "nothing bound and nothing waiting: the panel is empty, as before");
+    }
+
     // shownPageOf(shown, id): the index, in the pages spill() returns, of the page that holds the widget; -1 when none does.
 
     public static void testAWidgetAddedWhereItFitsIsShownOnThePageItWasAddedTo() {

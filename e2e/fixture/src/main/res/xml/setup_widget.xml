@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Issue 274: its configuration is required (no configuration_optional), so a restored one waits for a tap to be set up. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="120dp"
+    android:minHeight="96dp"
+    android:initialLayout="@layout/choice_widget"
+    android:configure="org.ganimede.fixture.WidgetConfiguration"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

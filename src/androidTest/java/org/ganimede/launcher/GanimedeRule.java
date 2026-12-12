@@ -145,15 +145,15 @@ public final class GanimedeRule extends ExternalResource {
     @Override
     protected void after() {
         if (home != null) home.close();
-        if (nightChanged) app.getSystemService(UiModeManager.class).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
-        if (densityChanged) Shell.run("wm density reset");
-        if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
-        if (touchExplored) touchExploration(false);
         try {
             finishAll();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        if (nightChanged) app.getSystemService(UiModeManager.class).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
+        if (densityChanged) Shell.run("wm density reset");
+        if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
+        if (touchExplored) touchExploration(false);
         clean();
         for (Uri u : downloads) app.getContentResolver().delete(u, null, null);
         for (SharedPreferences.OnSharedPreferenceChangeListener l : counting) {
@@ -412,20 +412,18 @@ public final class GanimedeRule extends ExternalResource {
         ActivityLifecycleMonitor monitor = ActivityLifecycleMonitorRegistry.getInstance();
         Collection<Stage> alive = EnumSet.complementOf(EnumSet.of(Stage.DESTROYED));
         List<Activity> open = new ArrayList<>();
-        instrumentation.runOnMainSync(() -> {
-            for (Stage s : alive) open.addAll(monitor.getActivitiesInStage(s));
-        });
-        if (open.isEmpty()) return;
-        CountDownLatch gone = new CountDownLatch(open.size());
+        CountDownLatch[] gone = new CountDownLatch[1];
         ActivityLifecycleCallback callback = (a, stage) -> {
-            if (stage == Stage.DESTROYED && open.contains(a)) gone.countDown();
+            if (stage == Stage.DESTROYED && open.contains(a)) gone[0].countDown();
         };
-        instrumentation.runOnMainSync(() -> {
-            monitor.addLifecycleCallback(callback);
-            for (Activity a : open) a.finish();
-        });
         try {
-            assertTrue("activities left open: " + open, gone.await(15, TimeUnit.SECONDS));
+            instrumentation.runOnMainSync(() -> {
+                for (Stage s : alive) open.addAll(monitor.getActivitiesInStage(s));
+                gone[0] = new CountDownLatch(open.size());
+                monitor.addLifecycleCallback(callback);
+                for (Activity a : open) a.finish();
+            });
+            assertTrue("activities left open: " + open, gone[0].await(15, TimeUnit.SECONDS));
         } finally {
             instrumentation.runOnMainSync(() -> monitor.removeLifecycleCallback(callback));
         }

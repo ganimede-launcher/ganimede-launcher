@@ -4,3 +4,7 @@
 -keep interface com.google.common.util.concurrent.ListenableFuture { *; }
 -keep class androidx.concurrent.futures.** { *; }
 -keep class androidx.tracing.** { *; }
+# The lifecycle regression observes the real Home's request and gates its existing worker, without replacing either.
+-keepclassmembers class org.ganimede.launcher.MainActivity { *** list; }
+-keepclassmembers class org.ganimede.launcher.AppList { *** web; }
+-keepclassmembers class org.ganimede.launcher.WebSuggestions { *** WORK; *** handler; *** stop; }

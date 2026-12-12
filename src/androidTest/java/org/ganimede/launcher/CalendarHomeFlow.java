@@ -8,8 +8,9 @@ import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParentIndex;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
-import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -135,11 +136,12 @@ public final class CalendarHomeFlow {
         View dialog = WidgetPanelKit.captureInDialog(R.id.ask_positive).getRootView();
         List<View> agenda = WidgetPanelKit.descendantsWithId(dialog, R.id.agenda_event_row);
         assertEquals("the agenda lists both events, one row each", 2, agenda.size());
-        Opened opened = new Opened();
+        Opened opened = Opened.view();
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.addMonitor(opened);
         try {
-            onView(sameInstance(agenda.get(0))).inRoot(isDialog()).perform(click());
+            // The first child is the day heading; the next is that day's first event.
+            onView(allOf(withId(R.id.agenda_event_row), withParentIndex(1))).inRoot(isDialog()).perform(click());
         } finally {
             instrumentation.removeMonitor(opened);
         }
@@ -150,14 +152,21 @@ public final class CalendarHomeFlow {
     }
 
     /**
-     * Catches an ACTION_VIEW before it starts (the start is answered here, nothing opens), lets every other start through:
-     * the calendar app's event here, Breezy Weather's page in SettingsPagesFlow.
+     * Catches a start the predicate picks before it starts (the start is answered here, nothing opens), lets every other
+     * start through: the calendar app's event here, Breezy Weather's page in SettingsPagesFlow, the plugin's uninstall in
+     * SuggestionsSettingsFlow.
      */
     static final class Opened extends Instrumentation.ActivityMonitor {
+        private final java.util.function.Predicate<Intent> caught;
         volatile Intent intent;
 
+        Opened(java.util.function.Predicate<Intent> caught) { this.caught = caught; }
+
+        /** A page to view (ACTION_VIEW): a browser, a store, an event. */
+        static Opened view() { return new Opened(i -> Intent.ACTION_VIEW.equals(i.getAction())); }
+
         @Override public Instrumentation.ActivityResult onStartActivity(Intent started) {
-            if (!Intent.ACTION_VIEW.equals(started.getAction())) return null;
+            if (!caught.test(started)) return null;
             intent = started;
             return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
         }
