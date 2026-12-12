@@ -5,6 +5,8 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.20] - 2026-12-12
+
 ### Added
 - Search suggestions and photo search through the Ganimede Suggestions plugin.
 - Backup: widgets (Home folders and widget panel) and the Ganimede button image; after a restore, a list of the permissions to grant again.
