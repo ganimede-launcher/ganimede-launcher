@@ -16,6 +16,6 @@ Permessi da attivare solo se li vuoi:
 - Calendario: per l'agenda e il prossimo evento.
 - Notifiche: solo per i promemoria pausa.
 
-Facoltativo: suggerimenti di ricerca web e ricerca da foto con il plugin separato Ganimede Suggestions, l'unica parte che va online: https://f-droid.org/packages/org.ganimede.suggestions/
+Facoltativo: suggerimenti di ricerca web e ricerca da foto con il plugin separato Ganimede Suggestions, l'unica parte che va online: https://github.com/ganimede-launcher/ganimede-suggestions
 
 Lingue: inglese, italiano, francese, spagnolo, portoghese.

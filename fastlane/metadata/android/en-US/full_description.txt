@@ -16,6 +16,6 @@ Permissions you turn on only if you want them:
 - Calendar: for the agenda and the next event.
 - Notifications: only for break reminders.
 
-Optional: web search suggestions and photo search through the separate Ganimede Suggestions plugin, the only part that goes online: https://f-droid.org/packages/org.ganimede.suggestions/
+Optional: web search suggestions and photo search through the separate Ganimede Suggestions plugin, the only part that goes online: https://github.com/ganimede-launcher/ganimede-suggestions
 
 Languages: English, Italian, French, Spanish, Portuguese.

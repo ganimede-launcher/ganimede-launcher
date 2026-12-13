@@ -5,6 +5,11 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.21] - 2026-12-13
+
+### Changed
+- Store pages: the links point to GitHub instead of F-Droid.
+
 ## [0.0.20] - 2026-12-12
 
 ### Added
