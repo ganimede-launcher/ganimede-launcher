@@ -505,13 +505,7 @@ final class SettingsPages {
                         case GET -> new Sheets(kit.ui).show(kit.ui.tr("Get Ganimede Suggestions"), List.of(
                                 Sheets.item(R.id.settings_suggestions_github, "link", "GitHub", () -> view(SearchPlugin.GITHUB))));
                         case REFUSE -> refusePlugin();
-                        case CONFIRM -> popup(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on web search suggestions?"))
-                                .setMessage(kit.ui.f("What you type in search goes to %s. Ganimede will no longer be offline",
-                                        WebSuggest.source(kit.prefs().getString("engine", "DuckDuckGo"))))
-                                .setNegativeButton(kit.ui.tr("Cancel"), null)
-                                .setPositiveButton(kit.ui.tr("Turn on"), (d, w) -> {
-                                    if (WebSuggestions.state(kit.activity()) == SearchPlugin.State.OK) kit.redraw("web_suggestions", true);
-                                }));
+                        case CONFIRM -> askSuggestions();
                     }
                 });
         if (icon != null) suggestions.getChildAt(0).setId(R.id.settings_suggestions_icon);
@@ -533,8 +527,25 @@ final class SettingsPages {
         c = kit.card("Web search engine");
         String[] engines = new String[Search.ENGINES.length];
         for (int i = 0; i < engines.length; i++) engines[i] = Search.ENGINES[i][0];
-        kit.radios(c, engines, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> kit.put("engine", engines[i]));
+        kit.radios(c, engines, engines, Choices.index(engines, kit.prefs().getString("engine", "DuckDuckGo")), null, null, i -> {
+            boolean asks = WebSuggest.asksAgain(kit.prefs().getBoolean("web_suggestions", false), kit.prefs().getString("engine", null), engines[i]);
+            kit.put("engine", engines[i]);
+            if (!asks) return;
+            kit.redraw("web_suggestions", false); // off until the consent names the new service (issue 278)
+            askSuggestions();
+        });
         kit.para(c, kit.ui.tr("Web searches open in your browser."), 14, kit.ui.pal().subText);
+    }
+
+    /** The Suggestions consent, naming the service the chosen engine sends the text to; «Turn on» turns the switch on. */
+    private void askSuggestions() {
+        consent(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on web search suggestions?"))
+                .setMessage(kit.ui.f("What you type in search goes to %s. Ganimede will no longer be offline",
+                        WebSuggest.source(kit.prefs().getString("engine", "DuckDuckGo"))))
+                .setNegativeButton(kit.ui.tr("Cancel"), null)
+                .setPositiveButton(kit.ui.tr("Turn on"), (d, w) -> {
+                    if (WebSuggestions.state(kit.activity()) == SearchPlugin.State.OK) kit.redraw("web_suggestions", true);
+                }));
     }
 
     void photoEngine() {
@@ -547,7 +558,7 @@ final class SettingsPages {
                 kit.put("photo_engine", picked);
                 return;
             }
-            popup(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on photo search?"))
+            consent(Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Turn on photo search?"))
                     .setMessage(kit.ui.f("Photos go to %s, a non-free network service", picked))
                     .setNegativeButton(kit.ui.tr("Cancel"), null)
                     .setPositiveButton(kit.ui.tr("Turn on"), (d, w) -> kit.redraw("photo_engine", picked)));
@@ -577,8 +588,13 @@ final class SettingsPages {
                 .setPositiveButton("GitHub", (d, w) -> view(SearchPlugin.GITHUB)));
     }
 
+    /** A plugin popup whose «Turn on» gives a consent: it takes no tap through another app's window (Ui.consent). */
+    private void consent(AlertDialog.Builder builder) {
+        Ui.consent(popup(builder).getButton(AlertDialog.BUTTON_POSITIVE));
+    }
+
     /** The plugin's popups share the approved message and button sizes, with tappable links when present. */
-    private void popup(AlertDialog.Builder builder) {
+    private AlertDialog popup(AlertDialog.Builder builder) {
         AlertDialog dialog = builder.show();
         TextView message = dialog.findViewById(android.R.id.message);
         message.setTextSize(16);
@@ -588,6 +604,7 @@ final class SettingsPages {
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setId(R.id.ask_negative);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextSize(15);
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextSize(15);
+        return dialog;
     }
 
     void shortcuts() {

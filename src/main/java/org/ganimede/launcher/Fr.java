@@ -46,6 +46,7 @@ final class Fr {
         fr("Open agenda", "Ouvrir l'agenda");
         fr("Open calendar", "Ouvrir le calendrier");
         fr("No app can open this", "Aucune appli ne peut l'ouvrir");
+        fr("Another app is covering the screen", "Une autre appli couvre l'écran");
         fr("Could not open %s", "Impossible d'ouvrir %s");
         fr("set weather", "définir la météo");
         fr("weather", "météo");

@@ -7,6 +7,7 @@ import org.ganimede.launcher.core.Fonts;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.Safe;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -24,6 +25,7 @@ import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
@@ -259,6 +261,21 @@ final class Ui {
                 return d;
             }
         };
+    }
+
+    /**
+     * A control that gives a consent (issue 278): a tap reaching it through another app's window, even one covering only
+     * another part of the dialog, is dropped and a message says why. Other dialogs take such taps, so a blue-light filter,
+     * a dimmer or a chat bubble blocks nothing.
+     */
+    @SuppressLint("ClickableViewAccessibility") // an uncovered tap goes on to the view's own click; accessibility clicks are no touch
+    static void consent(View v) {
+        v.setOnTouchListener((view, e) -> {
+            if (!Safe.covered(e.getFlags())) return false;
+            Context c = view.getContext();
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) toast(c, T.t(c, "Another app is covering the screen"), Toast.LENGTH_SHORT);
+            return true;
+        });
     }
 
     void open(Intent i) {

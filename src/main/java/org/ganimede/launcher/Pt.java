@@ -46,6 +46,7 @@ final class Pt {
         pt("Open agenda", "Abrir compromissos");
         pt("Open calendar", "Abrir agenda");
         pt("No app can open this", "Nenhum app pode abrir isto");
+        pt("Another app is covering the screen", "Outro app está cobrindo a tela");
         pt("Could not open %s", "Não foi possível abrir %s");
         pt("set weather", "definir clima");
         pt("weather", "clima");

@@ -20,6 +20,12 @@ public final class WebSuggest {
     /** The engine that receives the text: the chosen one, DuckDuckGo for Perplexity (no suggestion service) or an unknown name. */
     public static String source(String engine) { return "Perplexity".equals(engine) ? "DuckDuckGo" : Search.engine(engine)[0]; }
 
+    /**
+     * Whether picking engine {@code picked} over {@code was} (null: none saved, DuckDuckGo) asks the Suggestions consent
+     * again (issue 278): only with the switch {@code on} and the text going to another service.
+     */
+    public static boolean asksAgain(boolean on, String was, String picked) { return on && !source(was).equals(source(picked)); }
+
     /** Whether the trimmed text {@code q} goes to the plugin: only with the switch {@code on} and 2 to 100 UTF-16 units. */
     public static boolean asks(boolean on, String q) { return on && q != null && q.length() >= MIN_TEXT && q.length() <= MAX_TEXT; }
 

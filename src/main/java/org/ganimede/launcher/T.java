@@ -105,6 +105,7 @@ final class T {
         it("Open agenda", "Apri agenda");
         it("Open calendar", "Apri calendario");
         it("No app can open this", "Nessuna app può aprirlo");
+        it("Another app is covering the screen", "Un'altra app copre lo schermo");
         it("Could not open %s", "Impossibile aprire %s");
         it("set weather", "imposta meteo");
         it("weather", "meteo");

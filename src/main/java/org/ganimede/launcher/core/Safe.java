@@ -81,5 +81,13 @@ public final class Safe {
         }
     }
 
+    /**
+     * A tap that reached the window through another app's window, from MotionEvent.getFlags(): FLAG_WINDOW_IS_OBSCURED (0x1,
+     * the point tapped covered) or FLAG_WINDOW_IS_PARTIALLY_OBSCURED (0x2, API 29: another part of the window covered).
+     */
+    public static boolean covered(int flags) {
+        return (flags & (0x1 | 0x2)) != 0;
+    }
+
     private Safe() {}
 }

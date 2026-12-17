@@ -109,7 +109,7 @@ final class Sunflower {
     static JSONArray links(String json) {
         try {
             return new JSONArray(json);
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) { // deeply nested JSON overflows the parser's stack
             return new JSONArray();
         }
     }

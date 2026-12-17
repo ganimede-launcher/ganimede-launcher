@@ -4,6 +4,7 @@ import org.ganimede.launcher.core.FolderOrder;
 import org.ganimede.launcher.core.Safe;
 import org.ganimede.launcher.core.WidgetPages;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProviderInfo;
@@ -94,7 +95,7 @@ public class PinActivity extends Activity {
         List<String> ids = FolderOrder.destinations(layout.folderIds(), null, id -> layout.folderName(id, T.t(this, "Folder"))), names = new ArrayList<>();
         names.add("★  " + T.t(this, "Add to favourites"));
         for (String id : ids) names.add("▦  " + layout.folderName(id, T.t(this, "Folder")));
-        Ui.dialog(this)
+        Ui.consent(Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", label + " · " + app))
                 .setItems(names.toArray(new String[0]), (d, w) -> guarded(() -> {
                     // a folder with a widget and no room for a new row (issue 237): refused before the request is accepted
@@ -111,7 +112,7 @@ public class PinActivity extends Activity {
                 }))
                 .setNegativeButton(T.t(this, "Cancel"), (d, w) -> finish())
                 .setOnCancelListener(d -> finish())
-                .show();
+                .show().getListView());
     }
 
     /** A widget offered by an app follows the same bind and placement rules as one chosen in the widget panel. */
@@ -120,12 +121,12 @@ public class PinActivity extends Activity {
         String app = info == null ? null : appLabel(info.provider.getPackageName(), info.getProfile());
         if (app == null) { finish(); return; }
         // Ask first, as for a shortcut: an app can't put a widget on the home screen by itself.
-        Ui.dialog(this)
+        Ui.consent(Ui.dialog(this)
                 .setTitle(T.f(this, "Add “%s”", Safe.printable(info.loadLabel(getPackageManager()), 64) + " · " + app))
                 .setPositiveButton(T.t(this, "Add"), (d, w) -> beginWidget(info))
                 .setNegativeButton(T.t(this, "Cancel"), (d, w) -> finish())
                 .setOnCancelListener(d -> finish())
-                .show();
+                .show().getButton(AlertDialog.BUTTON_POSITIVE));
     }
 
     private void beginWidget(AppWidgetProviderInfo info) {

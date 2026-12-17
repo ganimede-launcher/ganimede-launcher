@@ -18,13 +18,18 @@ public final class Backup {
     /** The file's widgets and the button's image (issue 274, point 6): past these the file is refused whole, the image alone. */
     private static final int MAX_WIDGETS = 64, MAX_PROVIDER = 256, MAX_HEIGHT_DP = 4000, MAX_IMAGE_BYTES = 256 * 1024, MAX_IMAGE_SIDE = 512;
     private static final java.util.regex.Pattern WIDGET = java.util.regex.Pattern.compile("([\\w.]+/[\\w.$]+)(?::(\\d{1,4}))?");
+    /** The longest text a setting, or a pasted theme, may be. */
+    private static final int MAX_TEXT = 64 * 1024;
+    /** How deep the brackets of a file, a folder or a link list may open: org.json reads by recursion (issue 270). */
+    private static final int MAX_DEPTH = 32;
     /** Numbers the home screen sizes things by: a value outside these could crash it or exhaust memory. */
     private static final Map<String, int[]> RANGES = new HashMap<>();
     /** The type each restorable setting is read as ("s" text, "b" switch, "i" number, "f", "l", "set"). */
     private static final Map<String, String> TYPES = new HashMap<>();
 
     static {
-        int[][] r = {{25, 300}, {5, 100}, {0, 95}, {0, 95}, {0, 100}, {0, 100}, {0, 32}};
+        int[][] r = {{Preferences.LABEL_SCALE_MIN, Preferences.LABEL_SCALE_MAX},
+                {Preferences.COLUMN_HEIGHT_MIN, Preferences.COLUMN_HEIGHT_MAX}, {0, 95}, {0, 95}, {0, 100}, {0, 100}, {0, 32}};
         String[] k = {"label_scale", "list_apps_h", "dim", "dim_home", "blur_home", "blur", "fav_gap"};
         for (int i = 0; i < k.length; i++) RANGES.put(k[i], r[i]);
         RANGES.put(FolderLook.ALPHA_KEY, new int[]{0, 100});
@@ -75,7 +80,7 @@ public final class Backup {
             "fab_y", "f", ButtonSize.KEY, "i", "dim", "i", "dim_home", "i", "blur_home", "i", "blur_on", "b", "blur", "i", "rotate", "b", "fahrenheit", "b", "wx_tap", "s", "agenda", "b",
             "event_preview", "b", "cal_hidden", "set", "media_player", "b", "music_on_headset", "b",
             "music_hearing_aids", "b", "music_apps", "set", "suggest", "b", "smart_sort", "b", "swipe_search", "b", "swipe_quick_settings", "b",
-            "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s", "photo_engine", "s",
+            "contacts_search", "b", "search_shortcuts", "b", "search_settings", "b", "engine", "s",
             "quick_lock", "b", "haptics", "b", "notif_preview", "b", "summary", "b", "summary_skip_chats", "b", "summary_silent", "b",
             "summary_apps", "set", "breaker_min", "i", "breaker_apps", "set", "lang", "s", "onboarded", "b",
             "list_apps_h", "i", "fav_gap", "i"};
@@ -83,7 +88,8 @@ public final class Backup {
     }
 
     /** The prefixes of per-app and per-folder keys (a rename, a picked icon, a folder): one key per entry. */
-    private static final String[] PER_ENTRY = {"rn:", "icon:", "folder:"};
+    private static final String[] PER_ENTRY = java.util.stream.Stream.concat(AppPrefs.TEXT_PREFIXES.stream(),
+            java.util.stream.Stream.of("folder:")).toArray(String[]::new);
 
     /** The type a setting must have; per-app and per-folder keys by their prefix; null for one we don't know. */
     public static String typeOf(String k) {
@@ -115,6 +121,43 @@ public final class Backup {
         return n.isEmpty() ? null : n;
     }
 
+    /**
+     * The hidden apps from a file, as Settings › Hidden apps shows one not on this phone, by its key: an entry with a control
+     * or direction character, or longer than a key may be ({@link #withinLimits}), names no app and is left out.
+     */
+    public static Set<String> appKeys(Set<?> fromFile) {
+        Set<String> keys = new HashSet<>();
+        for (Object o : fromFile) if (o instanceof String k && Safe.printable(k, 512).equals(k)) keys.add(k);
+        return keys;
+    }
+
+    /**
+     * Whether text is strict enough JSON that no bracket ({ or [, outside strings) opens deeper than 32: org.json reads by
+     * recursion, and a deeper text throws StackOverflowError. Android's org.json is lenient ('...' strings, comments, unquoted
+     * words a " may sit in), which could hide brackets from this scan: such text is refused, our own files never hold it. The
+     * fast refusal only; the guarantee is the catch of StackOverflowError where the text is parsed. Read in a loop, never by recursion.
+     */
+    public static boolean shallow(String json) {
+        int depth = 0;
+        boolean inString = false;
+        char prev = '['; // the start, where a value may open as after a bracket
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (inString) {
+                if (c == '\\') i++; // the escaped character is text
+                else if (c == '"') inString = false;
+                continue;
+            }
+            if (c == '\'' || c == '/' || c == '#') return false; // a lenient string or comment
+            if (c == '"' && "{[,:".indexOf(prev) < 0) return false; // inside an unquoted word: not where a string opens
+            if (c == '"') inString = true;
+            else if ((c == '{' || c == '[') && ++depth > MAX_DEPTH) return false;
+            else if (c == '}' || c == ']') depth--;
+            if (!Character.isWhitespace(c)) prev = c;
+        }
+        return true;
+    }
+
     /** Only Ganimede's own settings come back from a file. */
     public static boolean restorable(String k) {
         return typeOf(k) != null;
@@ -123,6 +166,8 @@ public final class Backup {
     /** An older version's value brought into today's range where that is all it takes: a part's size from wider limits (issue 184). */
     public static Object older(String k, Object v) {
         if (!(v instanceof Integer)) return v;
+        if (k.equals("label_scale")) return Math.max(Preferences.LABEL_SCALE_MIN, Math.min(Preferences.LABEL_SCALE_MAX, (Integer) v));
+        if (k.equals("list_apps_h")) return Math.max(Preferences.COLUMN_HEIGHT_MIN, Math.min(Preferences.COLUMN_HEIGHT_MAX, (Integer) v));
         for (Bricks.Spec s : Bricks.of()) {
             if (s.ksize().equals(k)) return Bricks.clampSize(s, (Integer) v);
             if (s.kx().equals(k) || s.ky().equals(k)) return Magnets.round((Integer) v); // places are on the 4 dp grid
@@ -141,23 +186,45 @@ public final class Backup {
         if (r != null && ((Integer) v < r[0] || (Integer) v > r[1])) return false;
         if (v instanceof Float && !(((Float) v) >= 0 && ((Float) v) <= 1)) return false; // fab_y, a fraction of the height; rejects NaN too
         if (k.startsWith("icon:") && !((String) v).matches("([\\w.]+|" + IconSet.PACK + ")\\|\\w+")) return false; // "pack|drawable", as the picker saves it
-        if (v instanceof String && ((String) v).length() > 64 * 1024) return false; // a real setting is far smaller
+        if (v instanceof String && ((String) v).length() > MAX_TEXT) return false; // a real setting is far smaller
+        if ((k.startsWith("folder:") || k.equals("custom_shortcuts")) && !shallow((String) v)) return false; // read as JSON
         if (v instanceof String && !IconLook.allows(k, (String) v)) return false; // e.g. the removed "cutout"
         if (v instanceof String && !BadgeLook.allows(k, (String) v)) return false; // a shape or bands the badge can't draw
         return !k.equals("fab_icon") || List.of(Preferences.BUTTON_ICONS).contains(v) || Preferences.removedButtonIcon(v); // an old file's Colori reaches the upgrade
     }
 
-    /**
-     * This phone's own state in the settings file, kept through a restore: List widget ids and permissions asked. Launch
-     * counts, weather and summary state live in the small file ({@link LivePrefs}), which a restore does not clear.
-     */
+    /** {@link #kept(Map, Map)} with the search engine unchanged. */
     public static Map<String, Object> kept(Map<String, ?> old) {
+        return kept(old, old);
+    }
+
+    /**
+     * This phone's own state in the settings file, kept through a restore of the file's values ({@code restored}): List
+     * widget ids, permissions asked and the consents given here, the photo engine and the Suggestions switch, this one only
+     * while what is typed still goes to the service it was given for (issue 278). Launch counts, weather and summary state
+     * live in the small file ({@link LivePrefs}), which a restore does not clear.
+     */
+    public static Map<String, Object> kept(Map<String, ?> old, Map<String, ?> restored) {
         Map<String, Object> keep = new HashMap<>();
         for (String k : old.keySet()) {
             Object v = old.get(k);
-            if (k.equals("stack") && v instanceof String || (k.startsWith("asked:") || k.equals("web_suggestions")) && v instanceof Boolean) keep.put(k, v);
+            if ((k.equals("stack") || k.equals("photo_engine")) && v instanceof String || k.startsWith("asked:") && v instanceof Boolean
+                    || k.equals("web_suggestions") && v instanceof Boolean on && !WebSuggest.asksAgain(on, engine(old), engine(restored)))
+                keep.put(k, v);
         }
         return keep;
+    }
+
+    private static String engine(Map<String, ?> settings) {
+        return settings.get("engine") instanceof String e ? e : null;
+    }
+
+    /**
+     * The text «Paste theme» parses: the clip item's own text (null for a link or a file, never read whole) up to the
+     * longest setting a file may hold ({@link #fits}); else null, nothing parsed.
+     */
+    public static String themeText(CharSequence clip) {
+        return clip == null || clip.length() > MAX_TEXT ? null : clip.toString();
     }
 
     /** Only a Ganimede file of this format version or older may be restored. */

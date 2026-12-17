@@ -158,7 +158,7 @@ final class Layout {
     private static JSONObject parse(String stored) {
         try {
             return new JSONObject(stored);
-        } catch (Exception e) {
+        } catch (Exception | StackOverflowError e) { // deeply nested JSON overflows the parser's stack
             return new JSONObject();
         }
     }

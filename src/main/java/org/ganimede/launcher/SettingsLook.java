@@ -376,7 +376,9 @@ final class SettingsLook {
     private void pasteTheme() {
         try {
             ClipData c = kit.activity().getSystemService(ClipboardManager.class).getPrimaryClip();
-            JSONObject o = new JSONObject(String.valueOf(c.getItemAt(0).coerceToText(kit.activity())));
+            String text = Backup.themeText(c.getItemAt(0).getText()); // a link's or file's content is never read here
+            if (text == null) throw new Exception();
+            JSONObject o = new JSONObject(text);
             if (o.optInt("ganimede_theme") != 1) throw new Exception();
             Map<String, Object> theme = new java.util.HashMap<>();
             List<String> keys = new ArrayList<>(List.of(Preferences.THEME_KEYS));

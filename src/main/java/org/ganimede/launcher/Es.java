@@ -46,6 +46,7 @@ final class Es {
         es("Open agenda", "Abrir agenda");
         es("Open calendar", "Abrir calendario");
         es("No app can open this", "Ninguna aplicación puede abrirlo");
+        es("Another app is covering the screen", "Otra aplicación cubre la pantalla");
         es("Could not open %s", "No se pudo abrir %s");
         es("set weather", "ajustar clima");
         es("weather", "clima");

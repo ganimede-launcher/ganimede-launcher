@@ -78,7 +78,7 @@ final class SettingsBackup {
     int restore(Uri uri) throws Exception {
         try (InputStream in = context.getContentResolver().openInputStream(uri)) {
             byte[] b = LimitedInputStream.readAll(in, 4 << 20); // a real backup is a few KB, a few hundred with the button's image
-            JSONObject o = new JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8));
+            JSONObject o = new JSONObject(new String(b, StandardCharsets.UTF_8));
             if (!Backup.accepts(o.optString("app", null), o.optInt("version"))) throw new Exception("not ours");
             JSONObject vals = o.getJSONObject("values");
             Map<String, Object> restored = new HashMap<>();
@@ -92,11 +92,11 @@ final class SettingsBackup {
                     for (int i = 0; i < ((JSONArray) raw).length(); i++) items.add(((JSONArray) raw).getString(i));
                     raw = items;
                 }
-                Object v = Backup.untag(t.getString("t"), raw);
+                Object v = Backup.older(k, Backup.untag(t.getString("t"), raw));
+                if (!Backup.fits(k, v)) continue; // a wrong type, size or depth would crash the home screen: left out, before any parse
                 if (v instanceof String) v = safeLinks(k, (String) v);
                 if (v == null) continue; // a link that may not come back
-                v = Backup.older(k, v);
-                if (!Backup.fits(k, v)) continue; // a wrong type or size would crash the home screen: left out
+                if (k.equals("hidden") && v instanceof Set<?> keys) v = Backup.appKeys(keys); // shown by key while the app is not here
                 if (k.startsWith("rn:") && (v = Backup.name((String) v)) == null) continue; // nothing printable: the app keeps its own name
                 if (k.startsWith("folder:") && (v = portableFolder((String) v, null)) == null) continue; // an old file may still hold the other phone's ids
                 restored.put(k, v);
@@ -118,7 +118,7 @@ final class SettingsBackup {
             Backup.Panel panel = Backup.panel(old.get("stack") instanceof String s ? s : null, restored);
             List<Integer> freed = widgetIds(old, false);
             freed.addAll(panel.freed());
-            Map<String, Object> values = Backup.kept(old); // this phone's own state, then the file's settings
+            Map<String, Object> values = Backup.kept(old, restored); // this phone's own state, then the file's settings
             values.putAll(restored);
             values.remove(Backup.PANEL_WIDGETS); // the file's forms: the phone keeps ids, in "stack", and counts nothing
             Object leftOut = values.remove(Backup.WIDGETS_LEFT_OUT);
@@ -194,7 +194,7 @@ final class SettingsBackup {
             String name = Backup.name(f.optString("name"));
             if (name == null) f.remove("name"); else f.put("name", name);
             return f.toString();
-        } catch (Exception broken) { return null; }
+        } catch (Exception | StackOverflowError broken) { return null; } // deeply nested JSON overflows the parser's stack
     }
 
     /** Returns restored text after rejecting links which must not travel between phones. */
