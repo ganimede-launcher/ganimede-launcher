@@ -7,6 +7,7 @@ import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.PackageDiff;
 import org.ganimede.launcher.core.Pins;
+import org.ganimede.launcher.core.Safe;
 import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.Target;
 
@@ -105,7 +106,7 @@ final class Apps {
             if (prefs != null) resolveIcon(c, prefs, it);
             return it;
         } catch (RuntimeException e) {
-            android.util.Log.w("Ganimede", "app left out: " + info.getComponentName(), e);
+            Log.w("Ganimede", Safe.leftOut(e));
             return null;
         }
     }

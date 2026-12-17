@@ -165,6 +165,11 @@ public final class IconSet {
         return out;
     }
 
+    /** Whether an icon pack's appfilter is read on after itemsRead items: up to 100 000, far more than a real pack lists; a huge one would run the Home out of memory. */
+    public static boolean readsMore(int itemsRead) {
+        return itemsRead < 100_000;
+    }
+
     /** Whether a package is an icon pack the Home draws from: the one chosen or one an icon was picked from ("<pack>|<drawable>"). */
     public static boolean packInUse(Map<String, ?> prefs, String pkg) {
         return pkg.equals(prefs.get("icon_pack")) || pickedFrom(prefs, pkg);

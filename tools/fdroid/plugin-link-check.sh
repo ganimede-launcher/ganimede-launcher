@@ -25,12 +25,8 @@ aapt2=$(ls "$sdk"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
 [ -x "$apksigner" ] && [ -x "$aapt2" ] \
     || { echo "FAIL: no apksigner and aapt2 under '$sdk' (set ANDROID_HOME or ANDROID_SDK_ROOT)" >&2; exit 1; }
 
-certificate() {
-    "$apksigner" verify --print-certs "$1" \
-        | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]'
-}
 for apk in "$launcher" "$plugin"; do
-    actual=$(certificate "$apk")
+    actual=$("$root/tools/apk-cert.sh" "$apksigner" "$apk")
     [ "$actual" = "$expected" ] \
         || { echo "FAIL: $apk certificate is '$actual', expected '$expected'" >&2; exit 1; }
 done

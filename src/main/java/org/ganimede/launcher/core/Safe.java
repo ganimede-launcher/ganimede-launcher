@@ -37,6 +37,11 @@ public final class Safe {
         return "Could not start " + action + " " + component + ": " + e.getClass().getName();
     }
 
+    /** The log line of an app the list leaves out: the exception's class only, never the component or message (they name the phone's apps). */
+    public static String leftOut(Throwable e) {
+        return "app left out: " + e.getClass().getName();
+    }
+
     /** A link from a backup file: plain web, phone, mail, map and message links only (never an app's private screen). */
     public static boolean restorableLink(String uri) {
         int colon = uri == null ? -1 : uri.indexOf(':');

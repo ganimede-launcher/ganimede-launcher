@@ -102,7 +102,7 @@ final class IconPacks {
         }
     }
 
-    /** Hands each item of a pack's appfilter (component, drawable) to `item` while it returns true. */
+    /** Hands each item of a pack's appfilter (component, drawable) to `item` while it returns true, up to IconSet.readsMore. */
     private static void readAppfilter(Resources r, String pack, BiPredicate<String, String> item) throws Exception {
         int id = r.getIdentifier("appfilter", "xml", pack);
         InputStream in = null;
@@ -115,9 +115,11 @@ final class IconPacks {
                 x = XmlPullParserFactory.newInstance().newPullParser();
                 x.setInput(in, "UTF-8");
             }
-            for (int e = x.getEventType(); e != XmlPullParser.END_DOCUMENT; e = x.next())
-                if (e == XmlPullParser.START_TAG && "item".equals(x.getName())
-                        && !item.test(x.getAttributeValue(null, "component"), x.getAttributeValue(null, "drawable"))) return;
+            int read = 0;
+            for (int e = x.getEventType(); e != XmlPullParser.END_DOCUMENT; e = x.next()) {
+                if (e != XmlPullParser.START_TAG || !"item".equals(x.getName())) continue;
+                if (!IconSet.readsMore(read++) || !item.test(x.getAttributeValue(null, "component"), x.getAttributeValue(null, "drawable"))) return;
+            }
         } finally {
             if (x instanceof XmlResourceParser) ((XmlResourceParser) x).close(); // a resource parser holds a native block
             if (in != null) in.close();
@@ -149,7 +151,7 @@ final class IconPacks {
                 if (revision != packRevision.get()) return;
                 loaded = new Pack(pack, res, Map.copyOf(icons), set);
                 loadedPack = pack;
-            } catch (Exception e) {
+            } catch (Exception | OutOfMemoryError e) { // a pack the user picked may be broken or huge
                 if (revision != packRevision.get()) return;
                 loaded = new Pack(null, null, Map.of(), null);
                 loadedPack = null; // a broken pack falls back now and is tried again on the next load
@@ -289,7 +291,7 @@ final class IconPacks {
         int id = pack.resources.getIdentifier(name, "drawable", pack.name);
         try {
             return id == 0 ? null : pack.resources.getDrawable(id, null);
-        } catch (Exception e) {
+        } catch (Exception | OutOfMemoryError e) { // a broken or huge picture: the app's own icon
             return null;
         }
     }
@@ -322,7 +324,7 @@ final class IconPacks {
 
     /**
      * Every icon a pack offers: the built-in set's names, or the drawable names an installed pack's appfilter lists,
-     * without repeats. No cap (issue 081): names are only strings, and the picker draws only the cells on screen.
+     * without repeats. No cap but the appfilter's (issue 081): names are only strings, and the picker draws only the cells on screen.
      */
     static java.util.List<String> packIcons(Context c, String pack) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
