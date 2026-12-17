@@ -1,12 +1,16 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.IconLook;
 
+import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -178,15 +182,19 @@ final class SettingsWizard {
     /** The rows, as soon as the apps are read, filtered by the search; their icons come after, one by one, off the main thread. */
     private void fillFavourites(LinearLayout c, Layout layout, List<String> fav, List<Apps.Item> apps, EditText search) {
         List<ImageView> icons = new ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (Apps.Item app : apps) {
             String key = app.key;
+            String name = app.badged(kit.activity()); // a work app named as Android names it
+            names.add(name);
             TextView check = kit.text("", 20, kit.ui.accentText());
-            LinearLayout r = kit.row(c, null, app.label, null, () -> {
+            LinearLayout r = kit.row(c, null, name, null, () -> {
                 if (fav.contains(key)) fav.remove(key); else fav.add(key);
                 layout.saveFavourites(fav);
                 tick(check, fav.contains(key));
                 kit.refresh();
             });
+            r.setTag(R.id.entry_key, key); // as the Home's rows
             ImageView icon = new ImageView(kit.activity());
             icons.add(icon);
             LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(kit.ui.dp(36), kit.ui.dp(36));
@@ -200,7 +208,7 @@ final class SettingsWizard {
         Runnable filter = () -> {
             String q = search.getText().toString();
             for (int i = 0; i < apps.size(); i++)
-                c.getChildAt(i).setVisibility(Search.listed(apps.get(i).label, q, fav.contains(apps.get(i).key)) ? View.VISIBLE : View.GONE);
+                c.getChildAt(i).setVisibility(Search.listed(names.get(i), q, fav.contains(apps.get(i).key)) ? View.VISIBLE : View.GONE);
         };
         filter.run(); // what was typed while the apps were read
         search.addTextChangedListener(new TextWatcher() {
@@ -208,13 +216,28 @@ final class SettingsWizard {
             public void onTextChanged(CharSequence s, int a, int b, int n) {}
             public void afterTextChanged(Editable s) { filter.run(); }
         });
-        new Thread(() -> {
+        Activity activity = kit.activity();
+        Context context = activity.getApplicationContext();
+        SharedPreferences prefs = kit.prefs();
+        IconLook model = kit.ui.look;
+        int fg = kit.ui.fg, accent = kit.ui.accent, size = kit.ui.dp(36);
+        Icons.RENDER.execute(() -> {
+            IconPacks.load(context, prefs.getString("icon_pack", ""));
+            IconPacks.preload(context, prefs);
             for (int i = 0; i < icons.size(); i++) {
-                Drawable d = apps.get(i).info.getBadgedIcon(0);
-                ImageView v = icons.get(i);
-                v.post(() -> v.setImageDrawable(d));
+                try {
+                    Apps.Item app = apps.get(i);
+                    Apps.resolveIcon(context, prefs, app);
+                    ImageView v = icons.get(i);
+                    v.post(() -> {
+                        if (!activity.isDestroyed() && v.isAttachedToWindow())
+                            Icons.apply(v, app.icon, app.fromPack, app, model, fg, accent, size);
+                    });
+                } catch (RuntimeException e) { // a profile can disappear while its icons are read
+                    Log.w("Ganimede", "Wizard icon not read: " + e.getClass().getName());
+                }
             }
-        }).start();
+        });
     }
 
     /** Shows a row as ticked or not: its check mark, and its state for TalkBack (the row holds the check). */

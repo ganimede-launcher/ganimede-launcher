@@ -1,17 +1,20 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.CalendarKeys;
 import org.ganimede.launcher.core.EventList;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
 import android.content.ContentUris;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CalendarContract;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,24 +33,46 @@ final class Agenda {
         return c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Calendars on the phone: id → name. */
-    static Map<Long, String> calendars(Context c) {
-        Map<Long, String> out = new LinkedHashMap<>();
+    /** A calendar on the phone: its key (CalendarKeys: account and name, the same on any phone), its account and its name. */
+    record Calendar(String key, String account, String name) {}
+
+    /** The calendars on the phone that show their events: id → calendar. */
+    static Map<Long, Calendar> calendars(Context c) {
+        Map<Long, Calendar> out = new LinkedHashMap<>();
         if (!allowed(c)) return out;
         try (Cursor k = c.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
-                new String[]{CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME},
+                new String[]{CalendarContract.Calendars._ID, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME},
                 CalendarContract.Calendars.VISIBLE + "=1", null, null)) {
-            while (k != null && k.moveToNext()) out.put(k.getLong(0), k.getString(1));
+            while (k != null && k.moveToNext()) out.put(k.getLong(0), new Calendar(CalendarKeys.key(k.getString(1), k.getString(2)), k.getString(1), k.getString(2)));
         } catch (Exception ignored) {
             // No calendar provider on this phone.
         }
         return out;
     }
 
-    /** Events from now for the next `days`, skipping calendars the person filtered out. */
-    static List<Event> upcoming(Context c, int days, Set<String> hiddenCalendars) {
+    /** The calendars' keys: id → key. */
+    static Map<Long, String> keys(Map<Long, Calendar> cals) {
+        Map<Long, String> out = new HashMap<>();
+        cals.forEach((id, cal) -> out.put(id, cal.key()));
+        return out;
+    }
+
+    /**
+     * The hidden calendars ("cal_hidden"), an old id of one of the phone's ({@code keys}) saved as its key from now on (issue 276).
+     * Locked on Agenda as the choice's Save is (SettingsPages.choose): a Save between this read and this write is never undone.
+     */
+    static synchronized Set<String> hidden(SharedPreferences p, Map<Long, String> keys) {
+        Set<String> stored = p.getStringSet("cal_hidden", Set.of()), now = CalendarKeys.migrated(stored, keys);
+        if (!now.equals(stored)) p.edit().putStringSet("cal_hidden", now).apply();
+        return now;
+    }
+
+    /** Events from now for the next `days`, skipping calendars the person filtered out ("cal_hidden" in p). */
+    static List<Event> upcoming(Context c, int days, SharedPreferences p) {
         List<Event> out = new ArrayList<>();
         if (!allowed(c)) return out;
+        Map<Long, String> keys = keys(calendars(c));
+        Set<Long> skip = CalendarKeys.hiddenIds(hidden(p, keys), keys);
         long now = System.currentTimeMillis();
         Uri.Builder b = CalendarContract.Instances.CONTENT_URI.buildUpon();
         ContentUris.appendId(b, now - 86_400_000L); // all-day events start at UTC midnight
@@ -59,7 +84,7 @@ final class Agenda {
                 CalendarContract.Instances.CALENDAR_ID}, CalendarContract.Instances.VISIBLE + "=1", null,
                 CalendarContract.Instances.BEGIN + " ASC")) {
             while (k != null && k.moveToNext()) {
-                if (hiddenCalendars.contains(String.valueOf(k.getLong(7)))) continue;
+                if (skip.contains(k.getLong(7))) continue;
                 Event e = new Event();
                 e.id = k.getLong(0);
                 e.begin = k.getLong(1);

@@ -363,7 +363,7 @@ final class SettingsPreview extends FrameLayout {
         // Left-hand use mirrors the whole preview, like the home screen.
         stage.setLayoutDirection(Ui.handDirection(p, getContext()));
         stage.setBackgroundColor(Colors.veil(p.getInt("dim_home", 0), dark)); // the home wallpaper darkened as on the phone
-        WindowBlur.behind(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
+        WindowBlur.background(((Activity) c).getWindow(), Blur.home(Build.VERSION.SDK_INT, p.getInt("blur_home", 0))); // and blurred
         Motion.refreshAll(); // the open "More for" sheet previews the pop-ups' blur
         QuickButton.paint(fab, p);
         fab.setVisibility(p.getBoolean("fab", false) ? VISIBLE : GONE);

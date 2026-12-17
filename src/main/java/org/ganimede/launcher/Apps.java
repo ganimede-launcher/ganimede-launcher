@@ -8,6 +8,7 @@ import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.PackageDiff;
 import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.Search;
+import org.ganimede.launcher.core.Target;
 
 import android.app.Activity;
 import android.content.ComponentName;
@@ -74,13 +75,19 @@ final class Apps {
             system = (info.getApplicationInfo().flags & ApplicationInfo.FLAG_SYSTEM) != 0;
             installed = info.getApplicationInfo().sourceDir + "@" + firstInstall;
         }
+
+        /** Its name in a list of names only ({@link Apps#badged}). */
+        String badged(Context c) {
+            return Apps.badged(c, label, info.getUser());
+        }
     }
 
-    /** This profile's apps but Ganimede, A to Z by their own names: for the settings' lists and preview. */
+    /** The apps the Home lists but Ganimede, with its keys, A to Z by their own names: for the settings' lists and preview. */
     static List<Item> named(Context c) {
         List<Item> out = new ArrayList<>();
-        for (LauncherActivityInfo info : c.getSystemService(LauncherApps.class).getActivityList(null, Process.myUserHandle())) {
-            Item it = read(c, null, null, info, null);
+        UserManager um = c.getSystemService(UserManager.class);
+        for (LauncherActivityInfo info : openActivities(c.getSystemService(LauncherApps.class), um)) {
+            Item it = read(c, null, um, info, info.getUser());
             if (it != null) out.add(it);
         }
         out.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
@@ -101,6 +108,28 @@ final class Apps {
             android.util.Log.w("Ganimede", "app left out: " + info.getComponentName(), e);
             return null;
         }
+    }
+
+    /**
+     * The apps of every profile the Home lists: the device user's, and another (a work profile, a private space) only while
+     * it is not paused or locked; a profile going away right now is left out, not the whole list.
+     */
+    private static List<LauncherActivityInfo> openActivities(LauncherApps la, UserManager um) {
+        List<UserHandle> users;
+        try { users = la.getProfiles(); } catch (RuntimeException e) { users = List.of(Process.myUserHandle()); }
+        List<LauncherActivityInfo> out = new ArrayList<>();
+        for (UserHandle user : users) {
+            try {
+                if (open(user, um)) out.addAll(la.getActivityList(null, user));
+            } catch (RuntimeException e) { // a profile going away right now
+            }
+        }
+        return out;
+    }
+
+    /** Whether the Home lists this profile's apps: the device user's always, another only while not paused (quiet mode). */
+    private static boolean open(UserHandle user, UserManager um) {
+        return user.equals(Process.myUserHandle()) || !um.isQuietModeEnabled(user);
     }
 
     /** The key an app is saved under: "package/class", with "#serial" for another profile's (um names it). */
@@ -209,16 +238,16 @@ final class Apps {
     /** The kept list without the apps of a profile closed since (the private space locked, the work profile paused or removed). */
     private void keepOpenProfiles() {
         UserManager um = c.getSystemService(UserManager.class);
-        Set<Long> open = new HashSet<>();
+        Set<Long> openSerials = new HashSet<>();
         try {
-            for (UserHandle u : launcherApps.getProfiles()) if (!um.isQuietModeEnabled(u)) open.add(um.getSerialNumberForUser(u));
+            for (UserHandle u : launcherApps.getProfiles()) if (open(u, um)) openSerials.add(um.getSerialNumberForUser(u));
         } catch (RuntimeException e) { // a profile going away right now: only the owner's apps until the load
             Log.w("Ganimede", "profiles not read", e);
         }
         List<Item> kept = new ArrayList<>();
         List<String> keptRows = new ArrayList<>();
         for (int i = 0; i < all.size(); i++)
-            if (AppList.inOpenProfile(all.get(i).key, open)) { kept.add(all.get(i)); keptRows.add(rows.get(i)); }
+            if (AppList.inOpenProfile(all.get(i).key, openSerials)) { kept.add(all.get(i)); keptRows.add(rows.get(i)); }
         if (kept.size() == all.size()) return;
         all = kept;
         rows = keptRows;
@@ -253,20 +282,10 @@ final class Apps {
         new Thread(() -> {
             long t0 = SystemClock.elapsedRealtime();
             UserManager um = c.getSystemService(UserManager.class);
-            List<UserHandle> users;
-            try { users = launcherApps.getProfiles(); } catch (RuntimeException e) { users = List.of(Process.myUserHandle()); }
             IconPacks.load(c, pack);
             long t1 = SystemClock.elapsedRealtime();
             IconPacks.preload(c, prefs); // a folder's or shortcut's picked built-in icon: drawn on the main thread at refreshAll
-            List<LauncherActivityInfo> infos = new ArrayList<>(); // one list for both reads: the same apps, in the same order
-            for (UserHandle user : users) {
-                // Paused work profiles and a locked private space stay out of the list.
-                try {
-                    if (!user.equals(Process.myUserHandle()) && um.isQuietModeEnabled(user)) continue;
-                    infos.addAll(launcherApps.getActivityList(null, user));
-                } catch (RuntimeException e) { // a profile going away right now
-                }
-            }
+            List<LauncherActivityInfo> infos = openActivities(launcherApps, um); // one list for both reads: the same apps, in the same order
             Item[] items = new Item[infos.size()]; // the first read's, kept for the whole read
             List<String> firstRows = firstKeys == null ? null : new ArrayList<>();
             if (firstKeys != null) {
@@ -343,7 +362,7 @@ final class Apps {
                     List<Item> fresh = new ArrayList<>();
                     try {
                         // a paused work profile or a locked private space stays out of the list, as in load
-                        if (user.equals(Process.myUserHandle()) || !um.isQuietModeEnabled(user))
+                        if (open(user, um))
                             for (LauncherActivityInfo info : launcherApps.getActivityList(pkg, user)) {
                                 Item it = read(c, prefs, um, info, user);
                                 if (it != null) fresh.add(it);
@@ -433,14 +452,47 @@ final class Apps {
         }
     }
 
-    /** The label of the app a "package/class#user" key names; null when it is no longer installed. */
-    static String labelOf(Context c, String key) {
+    /** Whether the Home lists the app a "package/class#serial" key names ({@link #activity}): for a count, no name read. */
+    static boolean listed(Context c, String key) {
+        return activity(c, key, false) != null;
+    }
+
+    /**
+     * The name of the app a key names, marked as Android's Settings mark another profile's ({@link #badged}); null, as the
+     * Home leaves it out, when it is no longer installed or its profile is gone or paused (but for {@code evenPaused}).
+     */
+    static String labelOf(Context c, String key, boolean evenPaused) {
+        LauncherActivityInfo info = activity(c, key, evenPaused);
+        return info == null ? null : badged(c, info.getLabel(), info.getUser());
+    }
+
+    /**
+     * The activity a key names as the Home's load finds it (openActivities, read): among its profile's activities, its profile
+     * open (or {@code evenPaused}: still there, only paused), not Ganimede nor its plugin; else null.
+     */
+    private static LauncherActivityInfo activity(Context c, String key, boolean evenPaused) {
         try {
-            android.content.pm.PackageManager pm = c.getPackageManager();
-            return pm.getActivityInfo(ComponentName.unflattenFromString(key.split("#")[0]), 0).loadLabel(pm).toString();
-        } catch (Exception e) {
-            return null;
+            UserHandle user = userOf(c, key);
+            ComponentName cn = ComponentName.unflattenFromString(Target.component(key));
+            if (user == null || cn == null || SearchPlugin.hidden(cn.getPackageName(), c.getPackageName())
+                    || !evenPaused && !open(user, c.getSystemService(UserManager.class))) return null;
+            for (LauncherActivityInfo info : c.getSystemService(LauncherApps.class).getActivityList(cn.getPackageName(), user))
+                if (info.getComponentName().equals(cn)) return info;
+        } catch (RuntimeException e) { // a profile going away right now
         }
+        return null;
+    }
+
+    /** The profile of the app a key names: the device user's, or the one its "#serial" names; null once that one is gone. */
+    static UserHandle userOf(Context c, String key) {
+        long serial = Target.serial(key);
+        return serial < 0 ? Process.myUserHandle() : c.getSystemService(UserManager.class).getUserForSerialNumber(serial);
+    }
+
+    /** An app's name in a list of names only: another profile's marked as Android's Settings mark it ("Work …"); the device user's as it is. */
+    static String badged(Context c, CharSequence label, UserHandle user) {
+        if (user.equals(Process.myUserHandle())) return label.toString(); // no call into the system for each own app
+        return c.getPackageManager().getUserBadgedLabel(label, user).toString();
     }
 
     /** An app's name: renamed by the person ("rn:<key>"), or its own. */

@@ -242,7 +242,7 @@ public class MainActivity extends Activity implements Actions.Home {
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
         widgets.room(folders::roomFor);
-        menus = new Menus(ui, sheets, layout, apps, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
+        menus = new Menus(ui, sheets, layout, apps, entries, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
                 () -> { clearAlphabetEdgeDrag(); screen.alpha.setVisibility(View.GONE); });
@@ -532,9 +532,8 @@ public class MainActivity extends Activity implements Actions.Home {
         landing.clear();
         screen.favBox.removeAllViews();
         List<String> favs = layout.favourites();
-        Set<String> hidden = apps.hidden();
         // A new process draws no column before Apps.load's first read: without its apps it would come in by halves.
-        if (apps.ready()) for (int i : Favourites.positions(favs, hidden, entries::exists)) { // i: the place in the saved list, which drops index
+        if (apps.ready()) for (int i : entries.drawn(favs)) { // i: the place in the saved list, which drops index
             String key = favs.get(i);
             View r;
             if (key.startsWith("f:")) r = entries.folderRow(key.substring(2), true);

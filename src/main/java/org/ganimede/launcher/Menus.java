@@ -4,7 +4,6 @@ import static org.ganimede.launcher.Sheets.item;
 
 import org.ganimede.launcher.Apps.Item;
 import org.ganimede.launcher.core.Favourites;
-import org.ganimede.launcher.core.FolderOrder;
 import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Safe;
 
@@ -27,6 +26,7 @@ final class Menus {
     private final Sheets sheets;
     private final Layout layout;
     private final Apps apps;
+    private final Entries entries;
     private final Launcher launcher;
     private final LauncherApps launcherApps;
     private final Folders folders;
@@ -35,12 +35,13 @@ final class Menus {
     private final Runnable refresh;
     private final BooleanSupplier inList; // the A-Z list is open: what is pressed now comes from it, not the Home
 
-    Menus(Ui ui, Sheets sheets, Layout layout, Apps apps, Launcher launcher, LauncherApps launcherApps, Folders folders,
+    Menus(Ui ui, Sheets sheets, Layout layout, Apps apps, Entries entries, Launcher launcher, LauncherApps launcherApps, Folders folders,
           IconPicker icons, Notices notices, Runnable refresh, BooleanSupplier inList) {
         this.ui = ui;
         this.sheets = sheets;
         this.layout = layout;
         this.apps = apps;
+        this.entries = entries;
         this.launcher = launcher;
         this.launcherApps = launcherApps;
         this.folders = folders;
@@ -133,8 +134,9 @@ final class Menus {
         rows.add(item("trash", ui.tr("Uninstall"), () -> launcher.uninstall(it)));
         rows.add(item(null, ui.tr("More"), null));
         int at = fav.indexOf(it.key);
-        if (Favourites.canMoveUp(onFavourites, at)) rows.add(item(R.id.action_move_up, "up", ui.tr("Move up"), () -> saveFavourites(FolderOrder.move(fav, at, at - 1))));
-        if (Favourites.canMoveDown(onFavourites, at, fav.size())) rows.add(item(R.id.action_move_down, "down", ui.tr("Move down"), () -> saveFavourites(FolderOrder.move(fav, at, at + 1))));
+        List<Integer> drawn = entries.drawn(fav); // among the favourites the Home draws: an unseen one keeps its place
+        if (Favourites.canMoveUp(onFavourites, drawn, at)) rows.add(item(R.id.action_move_up, "up", ui.tr("Move up"), () -> saveFavourites(Favourites.moved(fav, drawn, at, -1))));
+        if (Favourites.canMoveDown(onFavourites, drawn, at)) rows.add(item(R.id.action_move_down, "down", ui.tr("Move down"), () -> saveFavourites(Favourites.moved(fav, drawn, at, 1))));
         rows.add(item("music", (layout.inSet("music_apps", it.key) ? "✓ " : "") + ui.tr("Music app (show with headphones)"), () -> toggleSet("music_apps", it.key)));
         rows.add(item("pause", (layout.inSet("breaker_apps", it.key) ? "✓ " : "") + ui.tr("Break reminder"), () -> {
             toggleSet("breaker_apps", it.key);

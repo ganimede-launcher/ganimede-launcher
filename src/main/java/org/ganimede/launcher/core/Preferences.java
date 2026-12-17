@@ -7,6 +7,7 @@ import java.util.Set;
 
 /** Pure preference migrations applied before a screen reads its settings. */
 public final class Preferences {
+    public static final int LABEL_SCALE_MIN = 60, LABEL_SCALE_MAX = 150, COLUMN_HEIGHT_MIN = 20, COLUMN_HEIGHT_MAX = 95;
     /**
      * The layout of the column Home before Magnets (issue 184), and the marks of its migrations: an old install or backup
      * may hold them; they are dropped, and the parts start again from the start arrangement. No translation.

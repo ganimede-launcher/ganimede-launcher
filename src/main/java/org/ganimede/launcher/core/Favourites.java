@@ -63,14 +63,25 @@ public final class Favourites {
     /** A folder made from anything on the Home is a favourite; one made from the A-Z list never is. */
     public static boolean newFolderIsFavourite(boolean fromList) { return !fromList; }
 
-    /** "Move up" in an app's long-press menu: only for a favourite (at: its place in the saved list, -1 if none) pressed on the favourites list, where the order is the user's. */
-    public static boolean canMoveUp(boolean onFavourites, int at) {
-        return onFavourites && at > 0;
+    /**
+     * "Move up" in an app's long-press menu: only for a favourite pressed on the favourites list, where the order is the
+     * user's, with a favourite drawn above it. drawn: {@link #positions}; at: its place in the saved list (-1 if none).
+     */
+    public static boolean canMoveUp(boolean onFavourites, List<Integer> drawn, int at) {
+        return onFavourites && drawn.indexOf(at) > 0;
     }
 
-    /** "Move down", as {@link #canMoveUp}; size: how many favourites are saved. */
-    public static boolean canMoveDown(boolean onFavourites, int at, int size) {
-        return onFavourites && at >= 0 && at < size - 1;
+    /** "Move down", as {@link #canMoveUp}: a favourite drawn below it. */
+    public static boolean canMoveDown(boolean onFavourites, List<Integer> drawn, int at) {
+        int i = drawn.indexOf(at);
+        return onFavourites && i >= 0 && i < drawn.size() - 1;
+    }
+
+    /** The favourites with the one at {@code at} moved {@code by} (-1 up, +1 down) among the drawn ones; the others keep their place. */
+    public static List<String> moved(List<String> favs, List<Integer> drawn, int at, int by) {
+        List<String> out = new ArrayList<>(favs);
+        java.util.Collections.swap(out, at, drawn.get(drawn.indexOf(at) + by));
+        return out;
     }
 
     private Favourites() {}

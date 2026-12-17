@@ -387,8 +387,8 @@ final class SettingsBricks {
     private void apps(LinearLayout c) {
         kit.stepper(c, kit.ui.tr("Space between apps"), "fav_gap", 0, 32, 8, 1);
         kit.toggle(c, kit.ui.tr("Hide names of favourites"), null, "hide_labels", false, kit::render);
-        kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", 60, 150, 100, 5);
-        kit.stepper(c, kit.ui.tr("Height of the column (%)"), "list_apps_h", 20, 95, 58, 5);
+        kit.stepper(c, kit.ui.tr("App name size (%)"), "label_scale", Preferences.LABEL_SCALE_MIN, Preferences.LABEL_SCALE_MAX, 100, 5);
+        kit.stepper(c, kit.ui.tr("Height of the column (%)"), "list_apps_h", Preferences.COLUMN_HEIGHT_MIN, Preferences.COLUMN_HEIGHT_MAX, 58, 5);
     }
 
     private void alphabet(LinearLayout c) {

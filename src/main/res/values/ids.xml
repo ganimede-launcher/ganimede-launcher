@@ -346,4 +346,10 @@
     <item type="id" name="settings_photo_engine" />
     <item type="id" name="settings_photo_engine_icon" />
     <item type="id" name="search_camera" />
+    <!-- Issue 276: "Scegli le app musicali", "Scegli i calendari", and "Apri un'app…" in a gesture's sheet; assigned in green. -->
+    <item type="id" name="settings_music_apps" />
+    <item type="id" name="settings_choose_calendars" />
+    <item type="id" name="settings_action_app" />
+    <!-- Lot 276, item 9: "Una scorciatoia di un'app…" in a gesture's sheet. -->
+    <item type="id" name="settings_action_app_shortcut" />
 </resources>

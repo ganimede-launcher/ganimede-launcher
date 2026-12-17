@@ -634,7 +634,7 @@ final class Folders {
     static boolean takesAnotherApp(Ui ui, JSONObject f, int general) {
         if (Layout.strings(f.optJSONArray("widgets")).isEmpty()) return true;
         Function<String, Integer> own = key -> number(f, key);
-        int columns = look(ui, own).columns(), n = FolderOrder.drawn(Layout.strings(f.optJSONArray("apps")), k -> Apps.labelOf(ui.a, k) != null);
+        int columns = look(ui, own).columns(), n = FolderOrder.drawn(Layout.strings(f.optJSONArray("apps")), k -> Apps.listed(ui.a, k));
         int[] rows = new int[(n + columns - 1) / columns];
         java.util.Arrays.fill(rows, sampleRow(ui, value(ui, Knob.ICON, own, general), value(ui, Knob.LABEL, own, general), columns));
         return appsFit(ui, f, new Measured(fixedPx(ui), rows), n, n + 1, general);

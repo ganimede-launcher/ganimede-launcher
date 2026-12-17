@@ -279,16 +279,19 @@ final class SettingsLook {
             rows.add(Sheets.item(id.equals("widgets") ? R.id.settings_action_widgets : id.equals("popup") ? R.id.settings_action_popup : android.view.View.NO_ID,
                     b[2], kit.ui.tr(b[1]), () -> kit.redraw(gesture, id)));
         }
-        rows.add(Sheets.item("apps", kit.ui.tr("Open an app…"), () -> pickApp(app -> kit.redraw(gesture, "app:" + app.key))));
-        rows.add(Sheets.item("shortcut", kit.ui.tr("An app's shortcut…"), () -> pickApp(app -> pickShortcut(gesture, app))));
+        rows.add(Sheets.item(R.id.settings_action_app, "apps", kit.ui.tr("Open an app…"), () -> pickApp(false, app -> kit.redraw(gesture, "app:" + app.key))));
+        // a "sc:" entry opens in the device user's profile (Actions.run): only its apps
+        rows.add(Sheets.item(R.id.settings_action_app_shortcut, "shortcut", kit.ui.tr("An app's shortcut…"), () -> pickApp(true, app -> pickShortcut(gesture, app))));
         rows.add(Sheets.item("shortcut", kit.ui.tr("One of my shortcuts…"), () -> pickMine(gesture)));
         new Sheets(kit.ui).show(kit.ui.tr(Actions.GESTURE_NAMES[java.util.Arrays.asList(Actions.GESTURES).indexOf(gesture)]), rows);
     }
 
-    private void pickApp(java.util.function.Consumer<Apps.Item> then) {
+    /** The apps the Home lists, or only the device user's (ownOnly), by name; the one tapped goes to then. */
+    private void pickApp(boolean ownOnly, java.util.function.Consumer<Apps.Item> then) {
         Apps.named(kit.activity(), l -> {
+            if (ownOnly) l.removeIf(app -> !app.info.getUser().equals(Process.myUserHandle()));
             String[] names = new String[l.size()];
-            for (int i = 0; i < names.length; i++) names[i] = l.get(i).label;
+            for (int i = 0; i < names.length; i++) names[i] = l.get(i).badged(kit.activity());
             Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Open an app…"))
                     .setItems(names, (d, w) -> then.accept(l.get(w))).show();
         });

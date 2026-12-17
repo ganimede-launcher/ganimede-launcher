@@ -20,7 +20,6 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.os.UserHandle;
-import android.os.UserManager;
 import android.provider.AlarmClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -82,7 +81,7 @@ final class Actions {
         if (action == null || action.isEmpty()) return T.t(c, "Nothing");
         for (String[] b : BUILT_IN) if (b[0].equals(action)) return T.t(c, b[1]);
         if (action.startsWith("app:")) {
-            String label = Apps.labelOf(c, action.substring(4));
+            String label = Apps.labelOf(c, action.substring(4), true); // a paused profile's app is still installed
             return label == null ? T.t(c, "An app that is no longer installed") : T.f(c, "Open %s", label);
         }
         if (action.startsWith("sc:") || action.startsWith("link:")) {
@@ -139,10 +138,9 @@ final class Actions {
             }
             if (action.startsWith("app:")) {
                 String key = action.substring(4);
-                long serial = Target.serial(key);
                 ComponentName cn = ComponentName.unflattenFromString(Target.component(key));
                 if (cn == null) throw new IllegalArgumentException("bad component");
-                UserHandle user = serial < 0 ? Process.myUserHandle() : c.getSystemService(UserManager.class).getUserForSerialNumber(serial);
+                UserHandle user = Apps.userOf(c, key);
                 if (user == null) throw new IllegalStateException("profile gone"); // never open the personal copy instead
                 c.getSystemService(LauncherApps.class).startMainActivity(cn, user, null, null);
             } else if (action.startsWith("sc:")) {

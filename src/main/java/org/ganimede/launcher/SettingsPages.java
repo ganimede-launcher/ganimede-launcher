@@ -1,9 +1,11 @@
 package org.ganimede.launcher;
 
 import org.ganimede.launcher.core.Permissions;
+import org.ganimede.launcher.core.CalendarKeys;
 import org.ganimede.launcher.core.Choices;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
+import org.ganimede.launcher.core.FolderOrder;
 import org.ganimede.launcher.core.Inbox;
 import org.ganimede.launcher.core.PermissionSummary;
 import org.ganimede.launcher.core.Preferences;
@@ -11,6 +13,7 @@ import org.ganimede.launcher.core.Search;
 import org.ganimede.launcher.core.SearchPlugin;
 import org.ganimede.launcher.core.WebSuggest;
 import org.ganimede.launcher.core.Summary;
+import org.ganimede.launcher.core.Target;
 import org.ganimede.launcher.core.Wx;
 
 import android.Manifest;
@@ -18,6 +21,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.graphics.Typeface;
@@ -116,7 +120,7 @@ final class SettingsPages {
             case WEATHER -> {
                 JSONObject w = WeatherStore.current(kit.activity());
                 yield w == null ? kit.ui.tr("No data from Breezy Weather")
-                        : Wx.sym(w.optInt("k", 3)) + " " + Wx.temp(w.optDouble("t"), kit.prefs().getBoolean("fahrenheit", false)) + " · " + kit.ui.f("updated at %s", kit.time(w.optLong("time")));
+                        : Outlook.weatherText(kit.activity(), w, kit.prefs().getBoolean("fahrenheit", false)) + " · " + kit.ui.f("updated at %s", kit.time(w.optLong("time")));
             }
             case CALENDAR -> {
                 List<String> on = new ArrayList<>();
@@ -455,8 +459,14 @@ final class SettingsPages {
             kit.perm(c, false, kit.ui.tr("Calendar access"), kit.ui.tr("Needed for the agenda and the next event"), () -> perms.ask(Manifest.permission.READ_CALENDAR));
         kit.toggle(c, kit.ui.tr("Date opens Ganimede's agenda"), null, "agenda", true, null);
         eventSwitch(c, View.NO_ID, null);
-        int hiddenCals = kit.prefs().getStringSet("cal_hidden", Set.of()).size();
-        kit.row(c, "calendar", kit.ui.tr("Choose calendars"), hiddenCals == 0 ? kit.ui.tr("All calendars shown") : kit.ui.f("%d hidden", hiddenCals), this::chooseCalendars);
+        TextView title = kit.text(kit.ui.tr("Choose calendars"), 17, kit.ui.pal().text), said = kit.summary(kit.ui.tr("All calendars shown"));
+        LinearLayout choose = kit.row(c, "calendar", kit.ui.accentText(), title, said, this::chooseCalendars);
+        choose.setId(R.id.settings_choose_calendars);
+        if (!kit.prefs().getStringSet("cal_hidden", Set.of()).isEmpty()) withCalendars(cals -> { // only the phone's hidden calendars count
+            int n = CalendarKeys.hiddenIds(kit.prefs().getStringSet("cal_hidden", Set.of()), Agenda.keys(cals)).size();
+            if (n > 0) said.setText(kit.ui.f("%d hidden", n));
+            SettingsKit.describe(choose, title, said);
+        });
 
         c = kit.card("App order");
         kit.toggle(c, kit.ui.tr("Show most-used apps under favourites"), null, "suggest", false, null);
@@ -468,7 +478,7 @@ final class SettingsPages {
         perms.mediaPlayerToggle(c);
         kit.toggle(c, kit.ui.tr("Show music apps when headphones or speakers connect"), null, "music_on_headset", true, resized).setId(R.id.settings_music_apps_enabled);
         kit.toggle(c, kit.ui.tr("Also with hearing aids"), null, "music_hearing_aids", false, null);
-        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false);
+        apps(c, "music", kit.ui.tr("Choose music apps"), "music_apps", false).setId(R.id.settings_music_apps);
     }
 
     void search() {
@@ -678,7 +688,8 @@ final class SettingsPages {
             return;
         }
         for (String key : hidden) {
-            String label = Apps.labelOf(kit.activity(), key); // null once uninstalled: show its id
+            String label = Apps.labelOf(kit.activity(), key, false); // null once uninstalled: show its id
+            if (label == null && Target.serial(key) >= 0) continue; // another profile's, paused or gone: left out, as on the Home
             LinearLayout r = kit.row(c, null, label == null ? key : label, null, null);
             r.setId(R.id.settings_hidden_app);
             TextView unhide = kit.pill(kit.ui.tr("Unhide"), () -> {
@@ -692,51 +703,65 @@ final class SettingsPages {
 
     private void chooseCalendars() {
         if (!perms.granted(Manifest.permission.READ_CALENDAR)) { perms.ask(Manifest.permission.READ_CALENDAR); return; }
-        new Thread(() -> { // the calendar provider can be slow
-            Map<Long, String> cals = Agenda.calendars(kit.activity());
-            kit.activity().runOnUiThread(() -> { if (!kit.activity().isDestroyed()) chooseCalendars(cals); });
-        }).start();
+        withCalendars(cals -> {
+            if (cals.isEmpty()) { kit.ui.toast(kit.ui.tr("No calendars on this phone")); return; }
+            List<String> accounts = new ArrayList<>(), names = new ArrayList<>(), keys = new ArrayList<>();
+            for (Agenda.Calendar cal : cals.values()) { accounts.add(cal.account()); names.add(cal.name()); keys.add(cal.key()); }
+            choose(kit.ui.tr("Calendars to show"), CalendarKeys.shown(accounts, names), keys, "cal_hidden", true, s -> {});
+        });
     }
 
-    private void chooseCalendars(Map<Long, String> cals) {
-        if (cals.isEmpty()) { kit.ui.toast(kit.ui.tr("No calendars on this phone")); return; }
-        List<Long> ids = new ArrayList<>(cals.keySet());
-        String[] names = new String[ids.size()];
-        boolean[] on = new boolean[ids.size()];
-        Set<String> hidden = kit.prefs().getStringSet("cal_hidden", Set.of());
-        for (int i = 0; i < names.length; i++) { names[i] = cals.get(ids.get(i)); on[i] = !hidden.contains(String.valueOf(ids.get(i))); }
-        Ui.dialog(kit.activity()).setTitle(kit.ui.tr("Calendars to show"))
-                .setMultiChoiceItems(names, on, (d, w, c) -> on[w] = c)
-                .setPositiveButton(kit.ui.tr("Save"), (d, w) -> {
-                    Set<String> h = new HashSet<>();
-                    for (int i = 0; i < names.length; i++) if (!on[i]) h.add(String.valueOf(ids.get(i)));
-                    kit.save("cal_hidden", h);
-                    kit.render();
-                }).setNegativeButton(kit.ui.tr("Cancel"), null).show();
+    /**
+     * The phone's calendars, read off the main thread (the provider can be slow) with an old id among the hidden saved as its
+     * key, then handed to {@code then} on it.
+     */
+    private void withCalendars(Consumer<Map<Long, Agenda.Calendar>> then) {
+        Activity activity = kit.activity();
+        SharedPreferences prefs = kit.prefs();
+        Outlook.CALENDAR.execute(() -> {
+            Map<Long, Agenda.Calendar> cals = Agenda.calendars(activity);
+            Agenda.hidden(prefs, Agenda.keys(cals));
+            activity.runOnUiThread(() -> { if (!activity.isDestroyed()) then.accept(cals); });
+        });
     }
 
-    /** A row that opens a multi-choice of installed apps; stores component keys, or package names when byPackage. */
+    /** A row that opens a multi-choice of the apps the Home lists; stores component keys, or package names when byPackage. */
     private LinearLayout apps(LinearLayout card, String glyph, String label, String key, boolean byPackage) {
         Set<String> chosen = kit.prefs().getStringSet(key, Set.of());
         return kit.row(card, glyph, label, chosen.isEmpty() ? kit.ui.tr("None chosen") : kit.ui.f("%d chosen", chosen.size()), () -> Apps.named(kit.activity(), l -> {
-            String[] names = new String[l.size()], keys = new String[l.size()];
-            boolean[] on = new boolean[l.size()];
-            for (int i = 0; i < names.length; i++) {
-                names[i] = l.get(i).label;
-                keys[i] = byPackage ? l.get(i).pkg : l.get(i).key;
-                on[i] = chosen.contains(keys[i]);
+            List<String> names = new ArrayList<>(), keys = new ArrayList<>();
+            for (Apps.Item it : l) {
+                String k = byPackage ? it.pkg : it.key;
+                if (keys.contains(k)) continue; // a package in two profiles: one row, as the summary takes it by package
+                keys.add(k);
+                names.add(byPackage ? it.label : it.badged(kit.activity())); // a package stands for every profile's copy
             }
-            Ui.dialog(kit.activity()).setTitle(label)
-                    .setMultiChoiceItems(names, on, (d, w, c) -> on[w] = c)
-                    .setPositiveButton(kit.ui.tr("Save"), (d, w) -> {
-                        Set<String> s = new HashSet<>();
-                        for (int i = 0; i < names.length; i++) if (on[i]) s.add(keys[i]);
-                        kit.save(key, s);
-                        if (key.equals("breaker_apps") && !s.isEmpty() && Build.VERSION.SDK_INT >= 33)
-                            perms.ask(Manifest.permission.POST_NOTIFICATIONS);
-                        kit.render();
-                    }).setNegativeButton(kit.ui.tr("Cancel"), null).show();
+            choose(label, names, keys, key, false, s -> {
+                if (key.equals("breaker_apps") && !s.isEmpty() && Build.VERSION.SDK_INT >= 33)
+                    perms.ask(Manifest.permission.POST_NOTIFICATIONS);
+            });
         }));
+    }
+
+    /**
+     * A multi-choice of {@code names} saving the set {@code pref} of their {@code keys} on Save: the ticked ones, or the
+     * unticked ones when {@code untickedIn}. What the list did not show stays as it was (FolderOrder.chosen): a paused
+     * profile's app, a calendar not on the phone now. Then {@code saved} gets the set.
+     */
+    private void choose(String title, List<String> names, List<String> keys, String pref, boolean untickedIn, Consumer<Set<String>> saved) {
+        Set<String> stored = kit.prefs().getStringSet(pref, Set.of());
+        boolean[] on = new boolean[keys.size()];
+        for (int i = 0; i < on.length; i++) on[i] = stored.contains(keys.get(i)) != untickedIn;
+        Ui.dialog(kit.activity()).setTitle(title)
+                .setMultiChoiceItems(names.toArray(new String[0]), on, (d, w, c) -> on[w] = c)
+                .setPositiveButton(kit.ui.tr("Save"), (d, w) -> {
+                    List<String> in = new ArrayList<>();
+                    for (int i = 0; i < on.length; i++) if (on[i] != untickedIn) in.add(keys.get(i));
+                    Set<String> s = new HashSet<>(FolderOrder.chosen(new ArrayList<>(stored), keys, in));
+                    synchronized (Agenda.class) { kit.save(pref, s); } // Agenda.hidden writes "cal_hidden" too, off the main thread
+                    saved.accept(s);
+                    kit.render();
+                }).setNegativeButton(kit.ui.tr("Cancel"), null).show();
     }
 
     /** Add (at -1) or edit a custom shortcut: a name and any link Android can open; typed name and link, if not null, fill the form. */

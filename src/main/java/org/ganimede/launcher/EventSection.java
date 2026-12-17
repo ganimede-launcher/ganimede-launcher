@@ -79,7 +79,8 @@ final class EventSection extends LinearLayout {
         textColor = EventList.textColor(alpha, homeText, back.text());
         shadow = EventList.shadowed(alpha, homeShadow) ? dp(5) : 0;
         this.face = face;
-        sizeSp = p.getInt("event_size", Bricks.find("event").sdef());
+        Bricks.Spec spec = Bricks.find("event");
+        sizeSp = Bricks.clampSize(spec, p.getInt(spec.ksize(), spec.sdef()));
         setBackground(plate(this, back.color(), 0));
         for (int i = 0; i < getChildCount(); i++) style((TextView) getChildAt(i));
         requestLayout();
@@ -119,7 +120,7 @@ final class EventSection extends LinearLayout {
         reading = true;
         Outlook.CALENDAR.execute(() -> {
             if (c instanceof Activity a && a.isDestroyed()) return;
-            List<Agenda.Event> next = Agenda.upcoming(c, EventList.DAYS, hidden);
+            List<Agenda.Event> next = Agenda.upcoming(c, EventList.DAYS, p);
             handler.post(() -> {
                 lastRead = next;
                 lastHidden = hidden;

@@ -27,7 +27,6 @@ import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -142,10 +141,9 @@ final class Outlook {
 
     /** The agenda: the next two weeks of events, each day with its forecast. */
     void showAgenda() {
-        Set<String> hidden = ui.prefs.getStringSet("cal_hidden", Set.of());
         CALENDAR.execute(() -> { // the calendar provider can be slow: never on the main thread
             if (ui.a.isDestroyed()) return;
-            List<Agenda.Event> events = Agenda.upcoming(ui.a, EventList.DAYS, hidden);
+            List<Agenda.Event> events = Agenda.upcoming(ui.a, EventList.DAYS, ui.prefs);
             handler.post(() -> { if (!ui.a.isDestroyed()) showAgenda(events); });
         });
     }

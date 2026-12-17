@@ -1,5 +1,8 @@
 package org.ganimede.launcher.core;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,6 +67,18 @@ public final class Safe {
             if (out.size() == 3) break;
         }
         return List.copyOf(out);
+    }
+
+    /** The lowercase hex SHA-256 of the text's UTF-8 bytes: stored in place of what must not be readable on disk. */
+    public static String sha256(String s) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : d) hex.append(Character.forDigit(b >> 4 & 15, 16)).append(Character.forDigit(b & 15, 16));
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Java and Android has SHA-256
+        }
     }
 
     private Safe() {}

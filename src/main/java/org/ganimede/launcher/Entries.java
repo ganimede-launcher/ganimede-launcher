@@ -6,6 +6,7 @@ import org.ganimede.launcher.core.Badge;
 import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.FavouriteRow;
+import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.IconLook;
 import org.ganimede.launcher.core.NotificationDiff;
@@ -97,6 +98,11 @@ final class Entries {
 
     boolean exists(String entry) {
         return layout.entryExists(entry, k -> apps.find(k) != null);
+    }
+
+    /** Where, in the saved list, the favourites the Home draws sit (Favourites.positions): its column and "Move up"/"Move down" alike. */
+    List<Integer> drawn(List<String> favs) {
+        return Favourites.positions(favs, apps.hidden(), this::exists);
     }
 
     /** The entry's icon at this size: an app's own (or picked) icon, a folder tile, a shortcut's icon; find: the apps known. */
