@@ -46,6 +46,8 @@ The app is localised in English, Italian, French, Spanish and Portuguese. It is 
 
 A user guide (in Italian) is available in [docs/GUIDA.md](docs/GUIDA.md).
 
+<p align="center"><img width="300" alt="Ganimede home screen" src="https://github.com/user-attachments/assets/0294d37b-17f3-4f9d-86ff-9ad80d3bf86e"></p>
+
 <details>
 <summary><b>Screenshots</b></summary>
 <p align="center">
