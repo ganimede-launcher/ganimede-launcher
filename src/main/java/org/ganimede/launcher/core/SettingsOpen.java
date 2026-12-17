@@ -44,6 +44,25 @@ public final class SettingsOpen {
         return backToSettings && afterRoleMs(sdk) == 0;
     }
 
+    /**
+     * When the Home hidden at onResume ({@link #hidesHome}) shows again without being covered (issue 263; free-form windows,
+     * split screen: no onStop): at the focus coming back after Settings took it. A focus lost before that resume does not
+     * count (issue 267): the Home would show before Settings cover it. One per Home.
+     */
+    public static final class Focus {
+        private boolean lost;
+
+        /** At onResume; {@code hidden}: the Home was hidden for Settings coming back. */
+        public void resumed(boolean hidden) { if (hidden) lost = false; }
+
+        /** At onWindowFocusChanged; true: show the Home now. */
+        public boolean focused(boolean hasFocus) {
+            boolean show = hasFocus && lost;
+            lost = !hasFocus;
+            return show;
+        }
+    }
+
     private SettingsOpen() { }
 
     /**

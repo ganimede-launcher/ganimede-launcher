@@ -99,13 +99,11 @@ final class Icons {
     }
 
 
-    /** Memory is short: fewer drawn icons; with no screen of ours showing, none (and see {@link IconPacks#trim}). Hiding the home alone frees nothing: it comes back at once. */
+    /** Memory is short: fewer drawn icons ({@link IconCache#trimTo}, and see {@link IconPacks#trim}). Hiding the home alone frees nothing: it comes back at once. */
     static void trim(int level) {
-        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
-                || level < android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return;
-        boolean background = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
-        CACHE.trimToSize(background ? 0 : CACHE.size() / 2);
-        IconPacks.trim(background);
+        if (!IconCache.frees(level)) return;
+        CACHE.trimToSize(IconCache.trimTo(level, CACHE.size()));
+        IconPacks.trim(level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND);
     }
 
     /** The icon settings of the home. */
@@ -267,7 +265,7 @@ final class Icons {
     }
 
     /** Renders on one thread beside the UI, at its normal priority: the Home waits for these pictures, a drawer of hundreds of apps must not block the UI. */
-    private static final java.util.concurrent.Executor RENDER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "icon-render"));
+    static final java.util.concurrent.Executor RENDER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "icon-render"));
     /** Results go back through the main looper: View.post on a view not yet attached queues until it attaches, and can be lost. */
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 

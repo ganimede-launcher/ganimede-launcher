@@ -83,7 +83,8 @@ final class WebSuggestions {
                 return signal.isCanceled() ? null : found;
             }, () -> {
                 WebSuggestions live = owner.get();
-                if (live != null && !signal.isCanceled() && key.equals(live.last) && live.ui.prefs.getBoolean("web_suggestions", false))
+                if (live != null && !signal.isCanceled() && key.equals(live.last) && live.get(key) != null
+                        && live.ui.prefs.getBoolean("web_suggestions", false))
                     live.changed.run();
             });
         };

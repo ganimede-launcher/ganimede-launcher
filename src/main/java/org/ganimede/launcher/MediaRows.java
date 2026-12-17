@@ -45,6 +45,7 @@ final class MediaRows {
     private final Apps apps;
     private final Launcher launcher;
     private final Handler handler;
+    private final Runnable refresh = this::updateMedia;
     /** The page shown; {@link #player} holds it and the page beside it, which slides in during a swipe (issue 240). */
     final MediaRow media;
     private final MediaRow beside;
@@ -64,7 +65,7 @@ final class MediaRows {
     private boolean dragging;
     private ValueAnimator settling;
     private boolean headphones;
-    /** What each row draws now: the same again is not rebuilt; null (restyle) rebuilds it. */
+    /** What each row draws now: the same again is not rebuilt; null (restyle, resume) rebuilds it. */
     private MediaSignature mediaShown, musicShown;
 
     private final AudioDeviceCallback audio = new AudioDeviceCallback() {
@@ -78,9 +79,13 @@ final class MediaRows {
         @Override public void onSessionDestroyed() { post(); }
     };
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions = l -> post();
+    /** Between onResume and onPause: paused, what the sessions say is not drawn; onResume draws the latest (refreshLive). */
+    private boolean resumed;
 
     private void post() {
-        handler.post(this::updateMedia);
+        if (!resumed) return;
+        handler.removeCallbacks(refresh); // a burst of callbacks reads the sessions once
+        handler.post(refresh);
     }
 
     MediaRows(Ui ui, Apps apps, Launcher launcher, Handler handler) {
@@ -124,12 +129,13 @@ final class MediaRows {
 
     void unregister() {
         ui.a.getSystemService(AudioManager.class).unregisterAudioDeviceCallback(audio);
-        for (MediaController m : pages) m.unregisterCallback(watch);
-        pages = List.of();
+        pause();
     }
 
     void resume() {
+        resumed = true;
         shown = drawn = null; // back on Home the swipe's choice is forgotten: the app that plays, drawn in place (spec 4, 8)
+        mediaShown = null; // a cover or length sent while hidden is in no signature: the return draws the session afresh (issue 277)
         try {
             ui.a.getSystemService(MediaSessionManager.class).addOnActiveSessionsChangedListener(sessions,
                     new ComponentName(ui.a, NotifService.class), handler);
@@ -140,6 +146,10 @@ final class MediaRows {
     }
 
     void pause() {
+        resumed = false;
+        handler.removeCallbacks(refresh);
+        for (MediaController m : pages) m.unregisterCallback(watch);
+        pages = List.of();
         try {
             ui.a.getSystemService(MediaSessionManager.class).removeOnActiveSessionsChangedListener(sessions);
         } catch (Exception ignored) {
@@ -149,6 +159,7 @@ final class MediaRows {
 
     /** The pages and the one shown again, from the active sessions; the player is drawn unless a swipe is moving it. */
     void updateMedia() {
+        if (!resumed) return;
         List<MediaController> all = MediaRow.sessions(ui.a, ui.prefs);
         List<MediaRow.Read> read = MediaRow.read(all);
         List<MediaPages.Session<MediaSession.Token>> now = MediaRow.pages(read);

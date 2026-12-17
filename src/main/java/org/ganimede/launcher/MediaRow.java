@@ -57,6 +57,9 @@ final class MediaRow extends FrameLayout {
     private static final float STEP_GLYPH = 22, SEEK_GLYPH = 26;
     private final float dp = getResources().getDisplayMetrics().density;
     private MediaController controller;
+    /** The session's state and track length (ms, 0: not said) as last heard: the 1 s tick reads no binder (issue 277). */
+    private PlaybackState state;
+    private long duration;
     /** The cover's square (media_artwork), which plays and pauses, and its ring. */
     private View artwork;
     private Ring ring;
@@ -74,8 +77,9 @@ final class MediaRow extends FrameLayout {
     private int width;
     private final MediaController.Callback watch = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { rebuild.run(); }
-        @Override public void onPlaybackStateChanged(PlaybackState state) {
-            if (seeks(controller) != seek) rebuild.run(); // the −10 s / +10 s keys come or go, on Home and preview alike
+        @Override public void onPlaybackStateChanged(PlaybackState s) {
+            state = s;
+            if (seeks(s) != seek) rebuild.run(); // the −10 s / +10 s keys come or go, on Home and preview alike
             else progress();
         }
         @Override public void onSessionDestroyed() {
@@ -189,6 +193,8 @@ final class MediaRow extends FrameLayout {
         boolean halo = EventList.shadowed(alpha, light);
         setBackground(EventSection.plate(this, back.color(), p.getInt(MediaLayout.OUTLINE_KEY, MediaLayout.NO_OUTLINE)));
         MediaMetadata md = m.getMetadata();
+        state = m.getPlaybackState();
+        duration = md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION);
         Bitmap art = md == null ? null : md.getBitmap(MediaMetadata.METADATA_KEY_ART);
         if (art == null && md != null) art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if (art == null && md != null) art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
@@ -226,7 +232,7 @@ final class MediaRow extends FrameLayout {
         if (open != null) {
             square.setOnClickListener(v -> {
                 if (controller == null) return;
-                if (playing()) controller.getTransportControls().pause();
+                if (playing(state)) controller.getTransportControls().pause();
                 else controller.getTransportControls().play();
             });
             square.setOnLongClickListener(v -> { // D9: the app that plays, from its cover
@@ -254,7 +260,7 @@ final class MediaRow extends FrameLayout {
         above.leftMargin = px(g.keyStart(0));
         above.bottomMargin = px(g.key());
         addView(title, above);
-        seek = seeks(m);
+        seek = seeks(state);
         List<String> names = MediaLayout.keys(seek);
         for (int k = 0; k < names.size(); k++) {
             String kind = names.get(k);
@@ -287,11 +293,10 @@ final class MediaRow extends FrameLayout {
                     case "next" -> controls.skipToNext();
                     default -> {
                         boolean forward = kind.equals("seekForward");
-                        PlaybackState s = controller.getPlaybackState();
-                        switch (MediaSeek.jump(s == null ? 0 : s.getActions(), forward)) {
+                        switch (MediaSeek.jump(state == null ? 0 : state.getActions(), forward)) {
                             case APP -> { if (forward) controls.fastForward(); else controls.rewind(); }
                             case SEEK_TO -> {
-                                long to = MediaSeek.target(position(s), duration(), forward);
+                                long to = MediaSeek.target(position(state), duration, forward);
                                 if (to != MediaSeek.NONE) controls.seekTo(to);
                             }
                         }
@@ -302,7 +307,7 @@ final class MediaRow extends FrameLayout {
             at.leftMargin = from;
             addView(b, at);
         }
-        if (isAttachedToWindow()) controller.registerCallback(watch);
+        if (getWindowVisibility() == VISIBLE) controller.registerCallback(watch);
         progress();
     }
 
@@ -328,27 +333,20 @@ final class MediaRow extends FrameLayout {
     }
 
     /** The −10 s / +10 s keys show only while each has a way: the app's rewind / fast forward or ACTION_SEEK_TO. */
-    private static boolean seeks(MediaController m) {
-        PlaybackState s = m.getPlaybackState();
+    private static boolean seeks(PlaybackState s) {
         return s != null && MediaSeek.supported(s.getActions());
     }
 
-    private static int state(MediaController m) {
-        PlaybackState s = m.getPlaybackState();
-        return s == null ? PlaybackState.STATE_NONE : s.getState();
-    }
-
-    private boolean playing() {
-        return state(controller) == PlaybackState.STATE_PLAYING;
+    private static boolean playing(PlaybackState s) {
+        return s != null && s.getState() == PlaybackState.STATE_PLAYING;
     }
 
     private void progress() {
         removeCallbacks(tick);
         if (controller == null || ring == null) return;
-        PlaybackState s = controller.getPlaybackState();
-        boolean playing = s != null && s.getState() == PlaybackState.STATE_PLAYING;
+        boolean playing = playing(state);
         artwork.setContentDescription(T.t(getContext(), playing ? "Pause" : "Play")); // the same text again changes nothing
-        ring.show(playing, MediaLayout.progress(position(s), duration()));
+        ring.show(playing, MediaLayout.progress(position(state), duration));
         if (playing && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE) postDelayed(tick, 1000);
     }
 
@@ -358,31 +356,27 @@ final class MediaRow extends FrameLayout {
                 s.getLastPositionUpdateTime(), SystemClock.elapsedRealtime(), s.getPlaybackSpeed());
     }
 
-    /** The track length in ms; 0 when the app does not say. */
-    private long duration() {
-        MediaMetadata md = controller.getMetadata();
-        return md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION);
-    }
-
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        if (controller != null) controller.registerCallback(watch);
-        progress();
-    }
-
-    @Override protected void onDetachedFromWindow() {
-        removeCallbacks(tick);
-        if (controller != null) controller.unregisterCallback(watch);
-        super.onDetachedFromWindow();
-    }
     @Override protected void onVisibilityChanged(android.view.View v, int visibility) {
         super.onVisibilityChanged(v, visibility);
         if (visibility == VISIBLE) progress(); else removeCallbacks(tick);
     }
 
+    /**
+     * The session is watched only while this window is visible, attached included (issue 277): hidden, nothing is rebuilt
+     * or updated; back, its state is read once, as a callback would have brought it.
+     */
     @Override protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE) progress(); else removeCallbacks(tick);
+        if (visibility != VISIBLE) {
+            removeCallbacks(tick);
+            if (controller != null) controller.unregisterCallback(watch);
+            return;
+        }
+        if (controller != null) {
+            controller.registerCallback(watch);
+            state = controller.getPlaybackState();
+        }
+        progress();
     }
 
     @Override protected void onMeasure(int w, int h) {

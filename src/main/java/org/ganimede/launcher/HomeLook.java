@@ -97,10 +97,10 @@ final class HomeLook {
         screen.root.setBackgroundColor(Colors.homeVeil(listMode.getAsBoolean(), prefs.getInt("dim", 60), prefs.getInt("dim_home", 0), !ui.light()));
     }
 
-    /** The wallpaper's blur behind this window: the Home's, or in the app list the blur strength when the blur is on. */
+    /** The wallpaper's blur through this window's background: the Home's, or in the app list the blur strength when the blur is on. */
     private void blur() {
         int sdk = Build.VERSION.SDK_INT, wallpaper = prefs.getInt("blur_home", 0);
-        WindowBlur.behind(activity.getWindow(), listMode.getAsBoolean()
+        WindowBlur.background(activity.getWindow(), listMode.getAsBoolean()
                 ? Blur.list(sdk, wallpaper, prefs.getBoolean("blur_on", false), prefs.getInt("blur", 50)) : Blur.home(sdk, wallpaper));
     }
 

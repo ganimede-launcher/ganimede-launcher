@@ -7,6 +7,7 @@ import org.ganimede.launcher.core.Lookup;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.Email;
@@ -37,6 +38,7 @@ final class ContactSearch {
 
     private final Ui ui;
     private final Lookup<Hits> hits;
+    private CancellationSignal stop;
     /** (contact id, digits of a number) of every phone number, read on the first number search and dropped when the search closes. */
     private volatile List<NumberRow> numberIndex;
     /** Bumped each time the search closes: a scan that began before it must not store its index. */
@@ -51,15 +53,29 @@ final class ContactSearch {
     Hits get(String q) { return hits.get(q); }
 
     /** The search closed: contacts may change before the next search. */
-    void closed() { numberIndex = null; numberEpoch++; hits.closed(); }
+    void closed() {
+        if (stop != null) stop.cancel();
+        stop = null;
+        numberIndex = null;
+        numberEpoch++;
+        hits.closed();
+    }
 
     /** Reads the query's contacts in the background; done runs on the main thread once they are cached. */
     void read(String q, boolean all, Runnable done) {
         String ask = all ? q + "\n" : q;
         if (!hits.asks(ask)) return;
-        hits.read(q, () -> hits.asking(ask) ? query(q, all) : null, () -> {
+        if (stop != null) stop.cancel();
+        CancellationSignal signal = stop = new CancellationSignal();
+        Hits[] found = {null};
+        hits.read(q, () -> {
+            if (signal.isCanceled()) return null;
+            found[0] = query(q, all, signal);
+            return signal.isCanceled() ? null : found[0];
+        }, () -> {
+            if (signal.isCanceled()) return;
             hits.settled(ask);
-            done.run();
+            if (found[0] != null) done.run();
         });
     }
 
@@ -68,7 +84,7 @@ final class ContactSearch {
      * neither). How many contacts match, starred first then by name, with the details (number, email) of only the rows shown:
      * the first few, or all of them after "Show all". Only contacts the search rule matches (name, email, company or nickname) are counted and shown.
      */
-    private Hits query(String q, boolean all) {
+    private Hits query(String q, boolean all, CancellationSignal signal) {
         List<Long> found = new ArrayList<>();
         Set<Long> phoneless = new HashSet<>(); // reachable only if they have an email
         List<Uri> foundLooks = new ArrayList<>();
@@ -79,8 +95,8 @@ final class ContactSearch {
         try (Cursor c = ui.a.getContentResolver().query(u, new String[]{ContactsContract.Contacts._ID,
                 ContactsContract.Contacts.LOOKUP_KEY, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
                 ContactsContract.Contacts.HAS_PHONE_NUMBER},
-                byNumber ? ContactsContract.Contacts._ID + " IN (" + numberContactIds(q) + ")" : null, null,
-                ContactsContract.Contacts.STARRED + " DESC, " + ContactsContract.Contacts.SORT_KEY_PRIMARY)) {
+                byNumber ? ContactsContract.Contacts._ID + " IN (" + numberContactIds(q, signal) + ")" : null, null,
+                ContactsContract.Contacts.STARRED + " DESC, " + ContactsContract.Contacts.SORT_KEY_PRIMARY, signal)) {
             while (c != null && c.moveToNext()) {
                 if (c.getString(2) == null) continue;
                 if (!byNumber && c.getInt(3) == 0) phoneless.add(c.getLong(0));
@@ -94,7 +110,7 @@ final class ContactSearch {
         // the provider also matches mid-word and on other entries: each contact passes the search rule on its name or
         // on its email, company or nickname
         Set<Long> mailed = new HashSet<>();
-        Map<Long, List<String>> others = byNumber ? Map.of() : otherEntries(found, mailed);
+        Map<Long, List<String>> others = byNumber ? Map.of() : otherEntries(found, mailed, signal);
         if (others == null) return null; // not read: the contacts with no number may have an email, so no answer, not a wrong one
         List<Long> kept = Search.keptContacts(found, phoneless, mailed, foundNames, others, q);
         int count = kept.size();
@@ -106,7 +122,7 @@ final class ContactSearch {
             looks.add(foundLooks.get(i));
             names.add(foundNames.get(i));
         }
-        Map<String, String> data = contactData(ids);
+        Map<String, String> data = contactData(ids, signal);
         List<Extra> people = new ArrayList<>();
         for (int i = 0; i < ids.size(); i++) {
             Uri look = looks.get(i);
@@ -125,7 +141,7 @@ final class ContactSearch {
     }
 
     /** The email addresses, companies and nicknames of each contact, by contact id (null when the read failed); the ids of those with an email go into mailed. */
-    private Map<Long, List<String>> otherEntries(List<Long> all, Set<Long> mailed) {
+    private Map<Long, List<String>> otherEntries(List<Long> all, Set<Long> mailed, CancellationSignal signal) {
         Map<Long, List<String>> out = new HashMap<>();
         for (int from = 0; from < all.size(); from += 500) {
             List<Long> ids = all.subList(from, Math.min(all.size(), from + 500));
@@ -138,7 +154,7 @@ final class ContactSearch {
             try (Cursor d = ui.a.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
                     new String[]{ContactsContract.Data.CONTACT_ID, ContactsContract.Data.DATA1, ContactsContract.Data.MIMETYPE},
                     ContactsContract.Data.CONTACT_ID + " IN (" + in + ") AND " + ContactsContract.Data.MIMETYPE + " IN (?,?,?)",
-                    args, null)) {
+                    args, null, signal)) {
                 while (d != null && d.moveToNext()) {
                     out.computeIfAbsent(d.getLong(0), k -> new ArrayList<>()).add(d.getString(1));
                     if (Email.CONTENT_ITEM_TYPE.equals(d.getString(2))) mailed.add(d.getLong(0));
@@ -151,15 +167,16 @@ final class ContactSearch {
     }
 
     /** Ids (comma separated) of the contacts with a phone number holding the typed digits; the rule is Search.numberMatches. */
-    private String numberContactIds(String q) {
+    private String numberContactIds(String q, CancellationSignal signal) {
         List<NumberRow> index = numberIndex;
         if (index == null) { // one scan of all the numbers while the search is open, not one per key
             int epoch = numberEpoch;
             index = new ArrayList<>();
-            try (Cursor p = ui.a.getContentResolver().query(Phone.CONTENT_URI, new String[]{Phone.CONTACT_ID, Phone.NUMBER}, null, null, null)) {
+            try (Cursor p = ui.a.getContentResolver().query(Phone.CONTENT_URI,
+                    new String[]{Phone.CONTACT_ID, Phone.NUMBER}, null, null, null, signal)) {
                 while (p != null && p.moveToNext()) if (p.getString(1) != null) index.add(new NumberRow(p.getLong(0), Search.digits(p.getString(1))));
             }
-            if (epoch == numberEpoch) numberIndex = index; // not if the search closed meanwhile
+            if (epoch == numberEpoch && !signal.isCanceled()) numberIndex = index; // not if the search closed meanwhile
         }
         StringBuilder ids = new StringBuilder();
         Search.NumberQuery typed = Search.numberQuery(q); // read once, not per number
@@ -171,7 +188,7 @@ final class ContactSearch {
      * The first phone number and email of each contact (data1, primary first), keyed "id|mimetype": one query for up to
      * 500 of them instead of two per contact (SQLite takes at most 999 parameters before Android 11).
      */
-    private Map<String, String> contactData(List<Long> all) {
+    private Map<String, String> contactData(List<Long> all, CancellationSignal signal) {
         Map<String, String> first = new HashMap<>();
         for (int from = 0; from < all.size(); from += 500) {
             List<Long> ids = all.subList(from, Math.min(all.size(), from + 500));
@@ -183,7 +200,7 @@ final class ContactSearch {
             try (Cursor d = ui.a.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
                     new String[]{ContactsContract.Data.CONTACT_ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1},
                     ContactsContract.Data.CONTACT_ID + " IN (" + in + ") AND " + ContactsContract.Data.MIMETYPE + " IN (?,?)",
-                    args, ContactsContract.Data.IS_PRIMARY + " DESC")) {
+                    args, ContactsContract.Data.IS_PRIMARY + " DESC", signal)) {
                 while (d != null && d.moveToNext()) {
                     String k = d.getLong(0) + "|" + d.getString(1);
                     if (!first.containsKey(k)) first.put(k, d.getString(2));

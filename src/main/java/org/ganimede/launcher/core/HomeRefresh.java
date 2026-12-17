@@ -33,6 +33,11 @@ public final class HomeRefresh {
         return out;
     }
 
+    /** Whether a broadcast the clock heard moved the time (issue 277): the next-event rows are read again; BATTERY_CHANGED alone does not. */
+    public static boolean timeMoved(String action) {
+        return tickActions(false).contains(action);
+    }
+
     /** Whether showHome hides the keyboard: the insets show it, or the search has the focus or is on (insets not updated yet). */
     public static boolean hidesKeyboard(boolean imeShown, boolean searchFocused, boolean searching) {
         return imeShown || searchFocused || searching;
@@ -48,6 +53,29 @@ public final class HomeRefresh {
     public static Resume resume(boolean needsLook, boolean usesMoved, boolean suggest, BooleanSupplier suggestionsMoved) {
         if (needsLook) return Resume.REBUILD;
         return usesMoved && suggest && suggestionsMoved.getAsBoolean() ? Resume.LIST : Resume.LIVE;
+    }
+
+    /**
+     * A change the Home hears (apps, a drawn app's shortcuts, notifications; issue 277): drawn at once while the Home is
+     * started, else once at its next start ({@link #shown}), however many were heard while it was hidden.
+     */
+    public static final class Pending {
+        private final Runnable work;
+        private boolean waiting;
+
+        public Pending(Runnable work) { this.work = work; }
+
+        public void heard(boolean started) {
+            if (started) work.run();
+            else waiting = true;
+        }
+
+        /** The Home started: what was heard while it was hidden is drawn, once. */
+        public void shown() {
+            if (!waiting) return;
+            waiting = false;
+            work.run();
+        }
     }
 
     private HomeRefresh() {}

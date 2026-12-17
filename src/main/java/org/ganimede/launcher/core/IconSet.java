@@ -145,16 +145,6 @@ public final class IconSet {
         return "icon:" + entry;
     }
 
-    /**
-     * The picked-icon keys of an app's entries in the main profile ("icon:<package>/<class>", no "#<user>" of a work
-     * profile's copy): deleted when it is uninstalled (see {@link #pickedKey}).
-     */
-    public static List<String> pickedKeysOf(Map<String, ?> prefs, String pkg) {
-        List<String> out = new ArrayList<>();
-        for (String k : prefs.keySet()) if (k.startsWith(pickedKey(pkg + "/")) && k.indexOf('#') < 0) out.add(k);
-        return out;
-    }
-
     /** Whether choosing this pack asks first (issue 095): it changes the pack and the user picked icons it could replace. */
     public static boolean asksBeforePack(Map<String, ?> prefs, String pack) {
         return !pack.equals(Objects.requireNonNullElse(prefs.get("icon_pack"), "")) && !picked(prefs).isEmpty();

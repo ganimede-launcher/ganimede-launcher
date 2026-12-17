@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 /**
  * Answers read off the main thread, one key at a time, and kept for the last 20 keys (the search's contacts and web
  * suggestions): the work runs on {@code work}, the answer is stored and {@code done} runs on {@code main}; a null answer is
- * neither stored nor announced.
+ * not stored. Completion runs on main even after a failed read, so its caller can release the pending token.
  */
 public final class Lookup<T> {
     private final Executor work, main;
@@ -41,8 +41,8 @@ public final class Lookup<T> {
         work.execute(() -> {
             T found = read.get();
             main.execute(() -> {
-                if (found == null || started != generation) return;
-                answers.put(key, found);
+                if (started != generation) return;
+                if (found != null) answers.put(key, found);
                 done.run();
             });
         });

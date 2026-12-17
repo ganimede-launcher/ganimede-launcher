@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Translucent, or Android drops the pop-ups' background blur (DecorView.updateBackgroundBlurRadius). -->
+    <!-- Translucent, or Android drops the window's background blur (DecorView.updateBackgroundBlurRadius). -->
     <style name="Popup" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+    <style name="Home" parent="Base.Home">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+    <style name="Settings" parent="Base.Settings">
         <item name="android:windowIsTranslucent">true</item>
     </style>
 </resources>

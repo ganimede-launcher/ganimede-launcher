@@ -12,26 +12,18 @@ import android.view.WindowManager;
 
 import java.util.function.Consumer;
 
-/** The one place that blurs behind a window (Android 12+), and asks the system whether it draws window blurs now. */
+/** Applies a window's own background blur (Android 12+), and asks the system whether it draws window blurs now. */
 final class WindowBlur {
     private WindowBlur() {}
 
-    /** Within the window's bounds, through its own background: a translucent window only (Motion's pop-ups). */
+    /**
+     * Within the window's bounds, through its own background, drawn with the window's frames (issue 284: the window
+     * manager's FLAG_BLUR_BEHIND came late and dropped on each return). A translucent window only: Home, Settings and
+     * Motion's pop-ups from values-v31. Android dedups an unchanged radius and follows the system's blur switch by itself.
+     */
     static void background(Window w, int px) {
         if (w == null || Build.VERSION.SDK_INT < Blur.API) return; // no such method before Android 12
         w.setBackgroundBlurRadius(px);
-    }
-
-    /** The whole screen behind the window, by the window manager: an opaque-themed window too (Home, Settings). */
-    static void behind(Window w, int px) {
-        if (w == null || Build.VERSION.SDK_INT < Blur.API) return;
-        WindowManager.LayoutParams lp = w.getAttributes();
-        int flags = px > 0 ? lp.flags | WindowManager.LayoutParams.FLAG_BLUR_BEHIND : lp.flags & ~WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
-        if (flags != lp.flags || lp.getBlurBehindRadius() != px) { // each setAttributes is a relayout
-            lp.flags = flags;
-            lp.setBlurBehindRadius(px);
-            w.setAttributes(lp);
-        }
     }
 
     /** Whether the system draws window blurs now (issue 203): never before Android 12, nor under battery saver, nor where off or unsupported. */
@@ -50,12 +42,7 @@ final class WindowBlur {
         return Blur.reason(c.getSystemService(PowerManager.class).isPowerSaveMode(), blursOff);
     }
 
-    /**
-     * The AOSP "Window blurs" way for {@link #behind}: while {@code w} is on screen, each time the system turns window blurs
-     * off or on its attributes go to the window manager again, the saved radius with them (it stays set while blurs are off:
-     * the system just draws none), and {@code changed}, if any, runs. The listener goes with the window. {@link #background}
-     * needs none: the window's DecorView follows the system's switch by itself (its own cross-window blur listener).
-     */
+    /** While {@code w} is on screen, {@code changed} runs each time the system turns window blurs off or on. The listener goes with the window. */
     static void follow(Window w, Runnable changed) {
         if (w == null || Build.VERSION.SDK_INT < Blur.API) return;
         WindowManager wm = w.getWindowManager();
@@ -63,8 +50,7 @@ final class WindowBlur {
         Consumer<Boolean> listener = on -> {
             if (on == was[0]) return; // the call that comes with adding the listener: nothing changed
             was[0] = on;
-            w.setAttributes(w.getAttributes());
-            if (changed != null) changed.run();
+            changed.run();
         };
         w.getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override public void onViewAttachedToWindow(View v) {

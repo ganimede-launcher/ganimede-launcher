@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Home" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
+    <!-- Home and Settings: the items in Base.*, opaque here, translucent from Android 12 (values-v31) for the wallpaper's
+         blur on their own background; windowShowWallpaper keeps them covering what is under them (issue 284). -->
+    <style name="Base.Home" parent="@android:style/Theme.DeviceDefault.Wallpaper.NoTitleBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -8,9 +10,10 @@
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:colorAccent">#B9A8F5</item>
     </style>
+    <style name="Home" parent="Base.Home" />
     <!-- Settings float over the real wallpaper so the live preview shows the true look. Day here, night in
          values-night (parent and bar icons): the interface follows the system theme (issue 107). -->
-    <style name="Settings" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <style name="Base.Settings" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowShowWallpaper">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
@@ -20,6 +23,7 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
         <item name="android:colorAccent">#B9A8F5</item>
     </style>
+    <style name="Settings" parent="Base.Settings" />
     <style name="Pin" parent="@android:style/Theme.DeviceDefault.Light.Dialog.NoActionBar" />
     <!-- Motion's pop-ups: translucent from Android 12 (values-v31), for their background blur. -->
     <style name="Popup" parent="@android:style/Theme.DeviceDefault.NoActionBar" />

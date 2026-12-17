@@ -7,7 +7,6 @@ import org.ganimede.launcher.core.Pins;
 import org.ganimede.launcher.core.Favourites;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.HomeRefresh;
-import org.ganimede.launcher.core.IconSet;
 import org.ganimede.launcher.core.Morph;
 import org.ganimede.launcher.core.Preferences;
 import org.ganimede.launcher.core.Search;
@@ -85,7 +84,8 @@ public class MainActivity extends Activity implements Actions.Home {
     private FrameLayout root;
     boolean listMode;
     private ViewTreeObserver.OnPreDrawListener jump; // the last letter's list jump, maybe still waiting for the list's layout
-    private boolean started, notificationsStale, isResumed, focusLost;
+    private boolean started, isResumed;
+    private final SettingsOpen.Focus focus = new SettingsOpen.Focus();
     private long lastEnter;
     /** Why the Home shows, when known before onResume: a cold start, or a new intent between a pause and a resume. */
     private Morph.ReturnSource returning;
@@ -97,7 +97,7 @@ public class MainActivity extends Activity implements Actions.Home {
     private final BroadcastReceiver tick = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            if (!Intent.ACTION_BATTERY_CHANGED.equals(i.getAction())) { updateClock(); return; }
+            if (HomeRefresh.timeMoved(i.getAction())) { screen.outlook.updateEvent(); updateClock(); return; }
             battery = Outlook.battery(i);
             updateDate(); // the time didn't move: only the line under the clock, set only if its text changed
         }
@@ -118,7 +118,7 @@ public class MainActivity extends Activity implements Actions.Home {
         boolean smartSort = prefs.getBoolean("smart_sort", false), suggest = prefs.getBoolean("suggest", false);
         if (Preferences.rebuildsHome(key, smartSort, suggest)) prefChanges++;
         else if (Preferences.reordersList(key, smartSort, suggest)) usesMoved = true;
-        if (WeatherStore.KEY.equals(key)) handler.post(this::updateWeather);
+        if (WeatherStore.KEY.equals(key)) { if (started) handler.post(this::updateWeather); } // hidden: onResume reads it
         else if (key != null && (key.startsWith("fab") || key.startsWith("m_fab"))) handler.post(() -> fab.style(!listMode)); // live size, position, import or restore
     };
     private final LauncherApps.Callback appsChanged = new LauncherApps.Callback() {
@@ -134,7 +134,7 @@ public class MainActivity extends Activity implements Actions.Home {
             if (!u.equals(android.os.Process.myUserHandle())) return;
             apps.forgetShortcuts(p);
             // by the entries kept, not by the cache: a whole app read empties it without drawing the column again
-            if (Pins.packages(layout.pinnable()).contains(p)) refreshAll();
+            if (Pins.packages(layout.pinnable()).contains(p)) rebuild.heard(started);
         }
     };
     /** An app gone for good: its use count and name are not kept (an update, which also reports a removal, leaves the package installed). */
@@ -149,8 +149,8 @@ public class MainActivity extends Activity implements Actions.Home {
         for (SharedPreferences file : new SharedPreferences[]{ui.prefs, Prefs.live(this)}) { // names and icons; launch counts
             Map<String, ?> all = file.getAll();
             SharedPreferences.Editor e = file.edit();
-            for (String k : AppPrefs.of(all.keySet(), pkg)) e.remove(k);
-            for (String k : IconSet.pickedKeysOf(all, pkg)) e.remove(k); // else the 4 MB set stays needed, and in the backup
+            Map<String, Object> kept = AppPrefs.without(all, pkg);
+            all.forEach((k, v) -> { if (!java.util.Objects.equals(v, kept.get(k))) Prefs.put(e, k, kept.get(k)); });
             e.apply();
         }
     }
@@ -162,16 +162,17 @@ public class MainActivity extends Activity implements Actions.Home {
     /** The packages (by profile) events named since the last reload, or every app (several at once, a profile). */
     private final Map<UserHandle, Set<String>> changedSoon = new HashMap<>();
     private boolean loadAllSoon;
+    /** Apps or a drawn app's shortcuts changed: off screen the home only notes it must rebuild, once, at its next start. */
+    private final HomeRefresh.Pending rebuild = new HomeRefresh.Pending(this::refreshAll);
     private final Runnable loadSoon = () -> {
         if (loadAllSoon || changedSoon.isEmpty()) { loadApps(); return; }
         Map<UserHandle, Set<String>> changed = new HashMap<>(changedSoon);
         changedSoon.clear();
-        apps.reload(changed, this::loadApps, this::refreshAll);
+        apps.reload(changed, this::loadApps, () -> rebuild.heard(started));
     };
-    /** Notifications changed (NotifService already throttles): off screen the home only notes it must refresh. */
-    private final Runnable notified = () -> {
-        if (started) refreshNotifications(); else notificationsStale = true;
-    };
+    /** Notifications changed (NotifService already throttles): the same as {@link #rebuild}, for their dots and the inbox. */
+    private final HomeRefresh.Pending notifications = new HomeRefresh.Pending(this::refreshNotifications);
+    private final Runnable notified = () -> notifications.heard(started);
 
     /** An update touches several packages at once: one reload after the last event, not a thread per event. */
     private void loadAppsSoon() {
@@ -194,7 +195,7 @@ public class MainActivity extends Activity implements Actions.Home {
         List<String> favs = layout.favourites();
         Map<String, List<String>> inFolders = new HashMap<>();
         for (String k : favs) if (Entry.kind(k) == Entry.Kind.FOLDER) inFolders.put(Entry.folderId(k), layout.folderApps(Entry.folderId(k)));
-        apps.load(Favourites.phaseOneKeys(favs, inFolders), entries::warm, this::refreshAll, this::refreshList);
+        apps.load(Favourites.phaseOneKeys(favs, inFolders), entries::warm, () -> rebuild.heard(started), this::refreshList);
     }
 
     // ---------------------------------------------------------------- Actions.Home
@@ -254,12 +255,13 @@ public class MainActivity extends Activity implements Actions.Home {
         setContentView(content);
         if (returning == Morph.ReturnSource.COLD_START) holdFirstFrame(content);
         veil(); // recreated while Settings are on screen ("Don't keep activities", a font or display size change)
-        WindowBlur.follow(getWindow(), null); // the saved blur back on the Home when the system allows it again (issue 203)
         launcherApps.registerCallback(appsChanged, handler);
         IconPacks.forget(null); // apps came or went unheard while no Home listened: the icon packs are listed again
         IntentFilter pf = new IntentFilter(Intent.ACTION_MANAGED_PROFILE_AVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE);
         pf.addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED);
+        pf.addAction(Intent.ACTION_MANAGED_PROFILE_ADDED); // a profile created or removed while the Home lives
+        pf.addAction(Intent.ACTION_MANAGED_PROFILE_REMOVED);
         register(profiles, pf);
         // Keep listening while another app is in front: only this Home's state is reset.
         register(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
@@ -289,12 +291,15 @@ public class MainActivity extends Activity implements Actions.Home {
      */
     private void holdFirstFrame(View content) {
         long since = SystemClock.uptimeMillis();
+        veil.held();
         content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
                 boolean read = apps.listed() && screen.events.read();
                 if (!Morph.firstFrame(read, SystemClock.uptimeMillis() - since)) return false;
                 content.getViewTreeObserver().removeOnPreDrawListener(this);
+                veil.drawn(SystemClock.uptimeMillis());
+                handler.postDelayed(safety, Morph.REVEAL_LATEST_MS); // a veiled Home's wait counts from this frame
                 // what the person waits for from the tap that started the process; the time is the phone's to measure
                 android.util.Log.i("Ganimede", "first frame drawn in " + (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
                         + " ms" + (read ? "" : ", reads still out at the cap"));
@@ -341,7 +346,8 @@ public class MainActivity extends Activity implements Actions.Home {
         super.onStart();
         started = true;
         if (!Ui.notifAllowed(this)) VoicePlayer.sweep(this, null, 0); // access was switched off while the home wasn't running
-        if (notificationsStale) { notificationsStale = false; refreshNotifications(); }
+        rebuild.shown();
+        notifications.shown();
         widgets.start();
         widgets.bindRestored();
         // a restore's shortcuts (issue 274): the wait goes only once every pin succeeded, else the next start tries again
@@ -351,9 +357,9 @@ public class MainActivity extends Activity implements Actions.Home {
 
     /** Issue 256: the Home's content waits, invisible, for its window to be on screen (veil, reveal). */
     private boolean veiled;
-    /** Veiled and brought back by the Home key or gesture (a HOME intent): Android's open crossfade, not Back's close one. */
-    private boolean veiledByHome;
-    private final Runnable reveal = this::reveal;
+    private final Morph.Crossfade crossfade = new Morph.Crossfade();
+    private final Morph.Veil veil = new Morph.Veil();
+    private final Runnable safety = () -> { if (veil.due(SystemClock.uptimeMillis())) reveal(); };
 
     @Override
     protected void onRestart() {
@@ -368,11 +374,11 @@ public class MainActivity extends Activity implements Actions.Home {
      */
     private void veil() {
         veiled = Morph.homeStartsHidden(SettingsActivity.onScreen, Anim.on());
-        veiledByHome = false;
         root.animate().cancel();
         root.setAlpha(veiled ? 0 : 1);
         if (!veiled) return;
-        handler.postDelayed(reveal, Morph.REVEAL_LATEST_MS); // never left hidden, whatever Android does
+        veil.veiled(SystemClock.uptimeMillis());
+        handler.postDelayed(safety, Morph.REVEAL_LATEST_MS); // never left hidden, whatever Android does
         if (Build.VERSION.SDK_INT >= 33) revealOnScreen(); // before: at onResume
     }
 
@@ -412,8 +418,8 @@ public class MainActivity extends Activity implements Actions.Home {
     private void reveal() {
         if (!veiled) return;
         veiled = false;
-        handler.removeCallbacks(reveal);
-        int curve = veiledByHome ? android.R.interpolator.decelerate_cubic : android.R.interpolator.accelerate_cubic;
+        handler.removeCallbacks(safety);
+        int curve = crossfade.opens() ? android.R.interpolator.decelerate_cubic : android.R.interpolator.accelerate_cubic;
         root.animate().alpha(1).setDuration(Morph.SETTINGS_RETURN_MS)
                 .setInterpolator(AnimationUtils.loadInterpolator(this, curve)).withLayer().start();
     }
@@ -424,6 +430,7 @@ public class MainActivity extends Activity implements Actions.Home {
         // an app opened from the list covers the Home now: the Home again under it, never while it is still in sight (issue 261)
         if (listMode && launcher.launched()) showHome();
         root.setVisibility(View.VISIBLE); // hidden for Settings' return (onResume): whole again behind them
+        crossfade.covered();
         widgets.stop();
         super.onStop();
     }
@@ -431,10 +438,7 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        // Hidden for Settings' return (onResume) but never covered by them (free-form windows, split screen: no onStop): whole
-        // again once the Home window is focused after Settings took the focus from it.
-        if (hasFocus && focusLost) root.setVisibility(View.VISIBLE);
-        focusLost = !hasFocus;
+        if (focus.focused(hasFocus)) root.setVisibility(View.VISIBLE); // hidden for Settings' return, never covered by them
     }
 
     @Override
@@ -731,9 +735,10 @@ public class MainActivity extends Activity implements Actions.Home {
         // Launcher3's test: this Home was showing, not brought to the front from behind an app.
         boolean inHome = (isResumed || hasWindowFocus()) && (i.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0;
         Morph.ReturnSource from = inHome ? Morph.ReturnSource.HOME_IN_HOME : Morph.ReturnSource.HOME_KEY_FROM_APP;
-        if (i.hasCategory(Intent.CATEGORY_HOME)) resetHome(from);
-        else showHome(from);
-        if (veiled && i.hasCategory(Intent.CATEGORY_HOME)) veiledByHome = true; // reveal: Android's open crossfade
+        if (i.hasCategory(Intent.CATEGORY_HOME)) {
+            resetHome(from);
+            crossfade.homeIntent(); // before onRestart's veil: reveal follows Android's open crossfade
+        } else showHome(from);
         if (!isResumed) returning = from; // before Android 10 a resumed activity is paused for its new intent: onResume plays it
         landing.answer(i);
     }
@@ -796,7 +801,9 @@ public class MainActivity extends Activity implements Actions.Home {
         // traversal), so Android shows the two starts as one change and never this Home; its content stays hidden until Settings
         // cover it (onStop), it gets the focus back after losing it (onWindowFocusChanged), or the next resume.
         boolean backToSettings = prefs.getBoolean("return_to_settings", false);
-        root.setVisibility(SettingsOpen.hidesHome(backToSettings, Build.VERSION.SDK_INT) ? View.INVISIBLE : View.VISIBLE);
+        boolean hidden = SettingsOpen.hidesHome(backToSettings, Build.VERSION.SDK_INT);
+        focus.resumed(hidden);
+        root.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
         if (backToSettings) {
             prefs.edit().remove("return_to_settings").apply();
             handler.postDelayed(ui::settings, SettingsOpen.afterRoleMs(Build.VERSION.SDK_INT));

@@ -38,6 +38,10 @@ public final class Summary {
     /** What the notification is: flags and category reduced to yes/no. */
     public record Note(boolean clearable, boolean ongoing, boolean urgentCategory, boolean fullScreen, boolean chat, boolean quiet) {}
 
+    public static boolean chat(String category, boolean conversation, boolean hasMessages) {
+        return "msg".equals(category) || conversation || hasMessages;
+    }
+
     /** Whether a new notification is held back for the summary. */
     public static boolean waits(Rules r, Note n) {
         return r.on() && r.chosen() && n.clearable() && !n.ongoing() && !n.urgentCategory() && !n.fullScreen()

@@ -17,5 +17,23 @@ public final class IconCache {
         return appKey + '\0' + installed + '\0' + resolvedFor + '\0' + look + '\0' + px;
     }
 
+    /** ComponentCallbacks2's onTrimMemory levels this reads. */
+    private static final int RUNNING_LOW = 10, UI_HIDDEN = 20, COMPLETE = 80;
+
+    /**
+     * The bytes the cache keeps of {@code size} at an onTrimMemory {@code level} (issue 277): about to be killed (COMPLETE)
+     * none; the Home only hidden (UI_HIDDEN) or memory a little short (RUNNING_MODERATE) all; else half, in the background
+     * too, so the icons drawn last do not flash back in on return (user, 16/12).
+     */
+    public static int trimTo(int level, int size) {
+        if (level >= COMPLETE) return 0;
+        return frees(level) ? size / 2 : size;
+    }
+
+    /** Whether an onTrimMemory level frees anything: not the Home only hidden, nor memory a little short. */
+    public static boolean frees(int level) {
+        return level != UI_HIDDEN && level >= RUNNING_LOW;
+    }
+
     private IconCache() {}
 }

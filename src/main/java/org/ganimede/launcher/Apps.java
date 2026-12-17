@@ -78,7 +78,7 @@ final class Apps {
 
         /** Its name in a list of names only ({@link Apps#badged}). */
         String badged(Context c) {
-            return Apps.badged(c, label, info.getUser());
+            return Apps.badged(c, Apps.label(Prefs.of(c), this), info.getUser());
         }
     }
 
@@ -170,7 +170,7 @@ final class Apps {
             try {
                 l = named(app);
             } catch (RuntimeException e) { // a profile going away: nothing to show, not a crash of Settings
-                android.util.Log.w("Ganimede", "apps not read", e);
+                android.util.Log.w("Ganimede", "apps not read: " + e.getClass().getName());
                 l = null;
             }
             List<Item> done = l;
@@ -242,7 +242,7 @@ final class Apps {
         try {
             for (UserHandle u : launcherApps.getProfiles()) if (open(u, um)) openSerials.add(um.getSerialNumberForUser(u));
         } catch (RuntimeException e) { // a profile going away right now: only the owner's apps until the load
-            Log.w("Ganimede", "profiles not read", e);
+            Log.w("Ganimede", "profiles not read: " + e.getClass().getName());
         }
         List<Item> kept = new ArrayList<>();
         List<String> keptRows = new ArrayList<>();
@@ -305,7 +305,7 @@ final class Apps {
                 try {
                     warm.accept(found::get);
                 } catch (RuntimeException e) { // the first draw goes on: the icons are made when the rows are bound
-                    Log.w("Ganimede", "favourites not warmed", e);
+                    Log.w("Ganimede", "favourites not warmed: " + e.getClass().getName());
                 }
                 ui.post(() -> {
                     if (mine != loads) return; // a newer load is on its way
@@ -463,7 +463,7 @@ final class Apps {
      */
     static String labelOf(Context c, String key, boolean evenPaused) {
         LauncherActivityInfo info = activity(c, key, evenPaused);
-        return info == null ? null : badged(c, info.getLabel(), info.getUser());
+        return info == null ? null : badged(c, label(Prefs.of(c), key, info.getLabel().toString()), info.getUser());
     }
 
     /**
@@ -497,7 +497,11 @@ final class Apps {
 
     /** An app's name: renamed by the person ("rn:<key>"), or its own. */
     static String label(SharedPreferences p, Item it) {
-        return p.getString("rn:" + it.key, it.label);
+        return label(p, it.key, it.label);
+    }
+
+    private static String label(SharedPreferences p, String key, String fallback) {
+        return p.getString("rn:" + key, fallback);
     }
 
     int uses(Item it) {

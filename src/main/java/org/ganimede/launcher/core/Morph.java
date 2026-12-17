@@ -129,6 +129,45 @@ public final class Morph {
     }
 
     /**
+     * Which of Android's crossfades the Home fades in with, back from Settings (issue 267): the Home key or gesture opens the
+     * Home over them (decelerate_cubic), Back closes them over it (accelerate_cubic). The HOME intent comes before onRestart,
+     * so it counts from the moment Settings cover the Home (onStop) to its next fade-in. One per Home.
+     */
+    public static final class Crossfade {
+        private boolean home;
+
+        /** Something covers the Home (onStop): a Home key pressed before no longer counts. */
+        public void covered() { home = false; }
+
+        /** A HOME intent reached the Home (onNewIntent). */
+        public void homeIntent() { home = true; }
+
+        /** Whether the fade-in follows Android's open crossfade (decelerate_cubic) rather than the close one. */
+        public boolean opens() { return home; }
+    }
+
+    /**
+     * When the veiled Home is shown at the latest (issue 267, points 3 and 4): REVEAL_LATEST_MS after its last veil, or after
+     * its held first frame is let through (a fade while the frame is held would end unseen). One per Home, times in uptime ms.
+     */
+    public static final class Veil {
+        private boolean held;
+        private long from;
+
+        /** A new process's first frame is held (holdFirstFrame). */
+        public void held() { held = true; }
+
+        /** The Home is veiled; an earlier veil's wait no longer counts. */
+        public void veiled(long now) { from = now; }
+
+        /** The held first frame is let through. */
+        public void drawn(long now) { held = false; from = now; }
+
+        /** Whether a safety running now shows the Home. */
+        public boolean due(long now) { return !held && now - from >= REVEAL_LATEST_MS; }
+    }
+
+    /**
      * The source a new MainActivity starts with: a cold start only while the app list is not read (a new process); with it
      * ready the activity was only recreated (language, font or display size, "Don't keep activities") and the source is
      * told at onResume, as for any return (null).
