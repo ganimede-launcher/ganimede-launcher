@@ -59,8 +59,8 @@ public final class WidgetPanel2Flow {
     private ActivityScenario<Activity> home, settings;
 
     @After public void closeActivitiesAndWidgets() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         kit.close();
     }
 
@@ -243,6 +243,49 @@ public final class WidgetPanel2Flow {
         assertProviderReceivesHostSize(id);
     }
 
+    /** Issue 302: a widget with day and night colours follows the theme: changed with the panel open, seen when it opens again. */
+    @Test public void aWidgetTakesTheNightColours() throws Exception {
+        ganimede.night(false);
+        int id = openWideWidget();
+        int content = app.getPackageManager().getResourcesForApplication("org.ganimede.fixture")
+                .getIdentifier("wide_widget_content", "id", "org.ganimede.fixture");
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        awaitWidgetColour(carousel, id, content, 0xFF444444);
+        ganimede.night(true); // the panel, drawn in the old theme, closes
+        ViewConditionIdlingResource.await("the panel closed with the theme", carousel, v -> !v.isAttachedToWindow());
+        WidgetPanelKit.openFromEmptyHome();
+        awaitWidgetColour(WidgetPanelKit.capture(R.id.widget_panel_carousel), id, content, 0xFF112233);
+    }
+
+    /** The same in an open folder whose own background is alike by day and night: only its widget changes. */
+    @Test public void aWidgetInAnOpenFolderTakesTheNightColours() throws Exception {
+        ganimede.night(false);
+        int id = kit.bind(WidgetPanelKit.fixtureProvider("WideWidget"), 1).get(0);
+        int content = app.getPackageManager().getResourcesForApplication("org.ganimede.fixture")
+                .getIdentifier("wide_widget_content", "id", "org.ganimede.fixture");
+        ganimede.seed().putString("fav", "f:wid").putString("folder:wid", new org.json.JSONObject(
+                FolderWidgetKit.folder("ConWidget", List.of(), List.of(String.valueOf(id)))).put(FolderLook.BG, 0xFF201A33).toString()).commit();
+        home = WidgetPanelKit.launchHome();
+        View popup = FolderWidgetKit.openFolder("wid");
+        awaitWidgetColour(popup, id, content, 0xFF444444);
+        ganimede.night(true);
+        awaitWidgetColour(popup, id, content, 0xFF112233);
+    }
+
+    private static void awaitWidgetColour(View carousel, int id, int content, int colour) {
+        WidgetPanelKit.awaitOrFail("the widget is " + Integer.toHexString(colour), carousel,
+                v -> widgetColours(v, id, content).equals(List.of(colour)), v -> "colours " + widgetColours(v, id, content));
+    }
+
+    private static List<Integer> widgetColours(View carousel, int id, int content) {
+        List<Integer> out = new ArrayList<>();
+        for (AppWidgetHostView host : WidgetPanelKit.descendants(carousel, AppWidgetHostView.class)) {
+            View drawn = host.getAppWidgetId() == id ? host.findViewById(content) : null;
+            if (drawn != null) out.add(((android.graphics.drawable.ColorDrawable) drawn.getBackground()).getColor());
+        }
+        return out;
+    }
+
     private int openWideWidget() {
         ComponentName component = new ComponentName("org.ganimede.fixture", "org.ganimede.fixture.WideWidget");
         AppWidgetProviderInfo provider = null;
@@ -359,6 +402,83 @@ public final class WidgetPanel2Flow {
             assertEquals("stack survives reopening", reordered, ganimede.prefs().getString("stack", null));
             assertTrue("the saved order is rendered", secondIsAboveFirst(view, first, second));
         });
+    }
+
+    /** Issue 307: a height just chosen is kept by a move in the same page, without reopening the panel in between. */
+    @Test public void aNewHeightSurvivesAMoveRightAfterIt() {
+        List<Integer> ids = openTwoWidgets();
+        int first = ids.get(0), second = ids.get(1);
+        onView(WidgetPanelKit.cell(first)).perform(WidgetPanelKit.accessibility(R.id.action_grow));
+        assertEquals("fixture: 4 dp taller", first + ":116," + second + ":160", ganimede.prefs().getString("stack", null));
+        onView(WidgetPanelKit.cell(first)).perform(WidgetPanelKit.accessibility(R.id.action_move_down));
+        assertEquals("moved down with its new height", second + ":160," + first + ":116", ganimede.prefs().getString("stack", null));
+    }
+
+    /** Issue 307: three pages of one widget each, all with room: a widget stays on the page and at the height it is dropped at. */
+    @Test public void aWidgetDroppedInTheFreeRoomOfAnotherPageStaysThere() {
+        List<Integer> ids = openThreePages();
+        int a = ids.get(0), b = ids.get(1), c = ids.get(2);
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        onView(WidgetPanelKit.widget(a)).perform(longClick());
+        onView(WidgetPanelKit.widget(a)).perform(WidgetPanelKit.dragThrough(List.of(
+                edge(carousel, 1, 1), middle(carousel), edge(carousel, 1, 2), middle(carousel))));
+        awaitStack(carousel, b + ":112|" + c + ":112," + a + ":112", List.of(List.of(b), List.of(c, a)));
+        WidgetPanelKit.assertWidgetsAreWhole(carousel, 3);
+
+        // and back to the first page, below the widget there
+        onView(WidgetPanelKit.widget(a)).perform(WidgetPanelKit.dragThrough(List.of(edge(carousel, -1, 0), middle(carousel))));
+        awaitStack(carousel, b + ":112," + a + ":112|" + c + ":112", List.of(List.of(b, a), List.of(c)));
+        WidgetPanelKit.assertWidgetsAreWhole(carousel, 3);
+    }
+
+    /** Issue 307: let go on the edge strip, the widget goes to the page on screen, not to the one beside where it started. */
+    @Test public void aWidgetDroppedOnTheEdgeGoesToThePageOnScreen() {
+        List<Integer> ids = openThreePages();
+        int a = ids.get(0), b = ids.get(1), c = ids.get(2);
+        View carousel = WidgetPanelKit.capture(R.id.widget_panel_carousel);
+        onView(WidgetPanelKit.widget(a)).perform(longClick());
+        onView(WidgetPanelKit.widget(a)).perform(WidgetPanelKit.dragThrough(List.of(
+                edge(carousel, 1, 1), middle(carousel), edge(carousel, 1, 2))));
+        awaitStack(carousel, b + ":112|" + c + ":112," + a + ":112", List.of(List.of(b), List.of(c, a)));
+    }
+
+    private List<Integer> openThreePages() {
+        List<Integer> ids = kit.stopwatches(3);
+        ganimede.seed().putString("fav", "").putString("stack", ids.get(0) + ":112|" + ids.get(1) + ":112|" + ids.get(2) + ":112").commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+        assertEquals("fixture: three pages", 3, WidgetPanelKit.pages(WidgetPanelKit.capture(R.id.widget_panel_carousel)).size());
+        return ids;
+    }
+
+    /** The finger on the left (-1) or right (1) edge strip until {@code page} fills the screen. */
+    private static WidgetPanelKit.Leg edge(View carousel, int side, int page) {
+        Rect screen = WidgetPanelKit.bounds(carousel);
+        float in = 16 * carousel.getResources().getDisplayMetrics().density;
+        return new WidgetPanelKit.Leg(side < 0 ? screen.left + in : screen.right - in, screen.top + screen.height() * 0.7f, "page " + (page + 1) + " on screen", carousel,
+                v -> WidgetPanelKit.bounds(WidgetPanelKit.pages(v).get(page)).right == screen.right);
+    }
+
+    /** The finger in the free room low in the middle of the page. */
+    private static WidgetPanelKit.Leg middle(View carousel) {
+        Rect screen = WidgetPanelKit.bounds(carousel);
+        return new WidgetPanelKit.Leg(screen.exactCenterX(), screen.top + screen.height() * 0.7f, "over the page", carousel, v -> true);
+    }
+
+    private void awaitStack(View carousel, String stack, List<List<Integer>> shown) {
+        WidgetPanelKit.awaitOrFail("the drop saves " + stack + " and draws it", carousel,
+                v -> stack.equals(ganimede.prefs().getString("stack", null)) && shown.equals(shownIds(v)),
+                v -> "stack " + ganimede.prefs().getString("stack", null) + ", shown " + shownIds(v));
+    }
+
+    private static List<List<Integer>> shownIds(View carousel) {
+        List<List<Integer>> out = new ArrayList<>();
+        for (List<AppWidgetHostView> page : WidgetPanelKit.widgetsByPage(carousel)) {
+            List<Integer> ids = new ArrayList<>();
+            for (AppWidgetHostView host : page) ids.add(host.getAppWidgetId());
+            out.add(ids);
+        }
+        return out;
     }
 
     private static boolean secondIsAboveFirst(View carousel, int first, int second) {

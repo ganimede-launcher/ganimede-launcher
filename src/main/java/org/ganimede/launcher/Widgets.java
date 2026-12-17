@@ -264,8 +264,8 @@ final class Widgets {
             WindowInsets insets = decor.getRootWindowInsets();
             if (insets != null) { top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom(); }
         }
-        int topGap = Math.max(Math.round(PanelFrame.topDp(0) * density), top);
-        int bottomGap = Math.max(Math.round(PanelFrame.bottomGapDp(0) * density), bottom);
+        int topGap = Math.max(Math.round(PanelFrame.TOP_DP * density), top);
+        int bottomGap = Math.max(Math.round(PanelFrame.BOTTOM_GAP_DP * density), bottom);
         FrameLayout.LayoutParams frame = new FrameLayout.LayoutParams(-1, Math.max(0, bounds.height() - topGap - bottomGap), Gravity.RIGHT | Gravity.TOP);
         frame.topMargin = topGap;
         frame.bottomMargin = bottomGap;

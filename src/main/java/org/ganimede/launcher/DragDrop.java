@@ -87,18 +87,13 @@ final class DragDrop {
             });
             bar.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ui.pal().sheet);
-        bg.setCornerRadius(ui.dp(24));
-        bar.setBackground(bg);
+        bar.setBackground(ui.round(ui.pal().sheet, 24));
         return bar;
     }
 
     /** A drop target's look while dragging: a faint cell, brighter under the finger. */
     Drawable outline(boolean hot) {
-        GradientDrawable g = new GradientDrawable();
-        g.setCornerRadius(ui.dp(18));
-        g.setColor(hot ? Colors.alpha(ui.accent, 0x40) : ui.pal().faint);
+        GradientDrawable g = ui.round(hot ? Colors.alpha(ui.accent, 0x40) : ui.pal().faint, 18);
         g.setStroke(Math.max(1, ui.dp(1)), hot ? ui.accent : ui.pal().line);
         return new InsetDrawable(g, ui.dp(4));
     }

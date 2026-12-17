@@ -43,8 +43,8 @@ public final class ClockArrowsFlow {
     private ActivityScenario<Activity> settings, home;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
     }
 
     private SharedPreferences.Editor seed(String style, int x) {
@@ -123,7 +123,7 @@ public final class ClockArrowsFlow {
     @Test public void everyStyleMovesTheSameWay() throws Exception {
         for (String style : ClockView.STYLES) {
             if (style.equals("none")) continue;
-            if (settings != null) { settings.close(); settings = null; }
+            if (settings != null) { WidgetPanelKit.destroyForRelaunch(settings); settings = null; }
             seed(style, X).putInt("clock_dp", 40).commit();
             View mark = openClock();
             float step = 4 * FavouriteBounds.density(mark) * PreviewFrame.miniatureScale(WidgetPanelKit.capture(R.id.settings_preview));

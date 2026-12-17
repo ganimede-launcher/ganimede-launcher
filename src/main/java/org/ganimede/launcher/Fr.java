@@ -254,7 +254,6 @@ final class Fr {
         fr("This phone has no flashlight", "Ce téléphone n'a pas de lampe de poche");
         fr("Off", "Désactivé");
         fr("Show the Ganimede button", "Afficher le bouton Ganimede");
-        fr("A customisable button", "Un bouton personnalisable");
         fr("Gestures", "Gestes");
         fr("With double or triple tap on, a single tap responds with a slight delay.",
                 "Quand le double ou le triple appui est activé, l'appui simple répond avec un léger délai.");
@@ -322,7 +321,6 @@ final class Fr {
         fr("Icon size", "Taille des icônes");
         fr("Default size", "Taille par défaut");
         fr("Reset to default size?", "Revenir à la taille par défaut ?");
-        fr("Arrange pages", "Organiser les pages");
         fr("App name size (%)", "Taille des noms d'applis (%)");
         fr("Original", "Original");
         fr("Squircle", "Squircle");
@@ -492,7 +490,6 @@ final class Fr {
         fr("Red", "Rouge");
         fr("White", "Blanc");
         fr("Light grey", "Gris clair");
-        fr("Black", "Noir");
         fr("AMOLED black", "Noir AMOLED");
         fr("Dark blue", "Bleu foncé");
         fr("Widget panel", "Panneau de widgets");
@@ -518,7 +515,6 @@ final class Fr {
         fr("Show battery percentage", "Afficher le pourcentage de batterie");
         fr("Show alphabet", "Afficher l'alphabet");
         fr("Tap a letter to jump to apps", "Appuyez sur une lettre pour accéder aux applis");
-        fr("The launcher's customisable button", "Le bouton personnalisable du lanceur");
         fr("Allow home screen rotation", "Autoriser la rotation de l'écran d'accueil");
         fr("Darken wallpaper behind the app list", "Assombrir le fond d'écran derrière la liste des applis");
         fr("Darken Home wallpaper", "Assombrir le fond d'écran de l'accueil");
@@ -560,7 +556,6 @@ final class Fr {
         fr("All calendars shown", "Tous les calendriers affichés");
         fr("Calendars to show", "Calendriers à afficher");
         fr("No calendars on this phone", "Aucun calendrier sur ce téléphone");
-        fr("Music", "Musique");
         fr("Media player on the home screen", "Lecteur multimédia sur l'écran d'accueil");
         fr("Needed for the media player", "Nécessaire pour le lecteur multimédia");
         fr("Needs notification access", "Nécessite l'accès aux notifications");

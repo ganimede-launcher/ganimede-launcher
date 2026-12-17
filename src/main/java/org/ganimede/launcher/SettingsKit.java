@@ -232,9 +232,7 @@ final class SettingsKit {
 
     /** The heading of a setting's row. */
     private TextView heading(String title) {
-        TextView heading = text(title, 17, ui.pal().text);
-        heading.setId(R.id.settings_slider_title);
-        return heading;
+        return text(title, 17, ui.pal().text);
     }
 
     /** The value shown on a setting's row, in the accent. */
@@ -266,7 +264,6 @@ final class SettingsKit {
             button[0].setVisibility(View.VISIBLE);
         });
         button[0] = glyphButton("reset", 0, title + ": " + ui.tr("Default size"));
-        button[0].setId(R.id.settings_slider_reset);
         button[0].setVisibility(own != null ? View.VISIBLE : View.INVISIBLE); // invisible, not gone: the slider keeps its width
         button[0].setOnClickListener(v -> askDefaultSize(reset));
         line.addView(button[0]);

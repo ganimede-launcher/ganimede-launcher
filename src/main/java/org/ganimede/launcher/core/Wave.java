@@ -52,9 +52,9 @@ public final class Wave {
         return Math.max(0, (int) (0.2f * displayHeight) - contentTop);
     }
 
-    /** The letter under the finger: half again as large as the others (text = the size they are drawn at, px). */
-    public static float pickedSize(float text) {
-        return text * 1.5f;
+    /** Row i's letter size: the one under the finger (picked) half again as large as the others (text = their size, px). */
+    public static float letterSize(int i, int picked, float text) {
+        return i == picked ? text * 1.5f : text;
     }
 
     private Wave() {}

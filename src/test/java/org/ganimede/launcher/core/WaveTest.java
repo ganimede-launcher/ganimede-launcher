@@ -69,13 +69,22 @@ public class WaveTest {
 
     /**
      * Issue 243 spec (8 Dec evening, replaces "Colore opposto"): the picked letter is drawn 1.5 x the size the other
-     * letters are drawn at (Wave.textSize, after any 14/16 shrink), in the accent. API asked of the dev:
-     * Wave.pickedSize(text px) -> px. Phone-like px: scaled density 3; letter size setting 10..20 sp, 12 by default.
+     * letters are drawn at (Wave.textSize, after any 14/16 shrink), in the accent. Issue 246: onDraw takes every
+     * row's size from Wave.letterSize(row, picked row, text px), so dropping the 1.5 x fails here.
+     * Phone-like px: scaled density 3; letter size setting 10..20 sp, 12 by default.
      */
     public static void testPickedLetterIsOneAndAHalfTimesTheOthers() {
-        near(54, Wave.pickedSize(36), "default 12 sp letters (36 px): 1.5 x 36");
-        near(63, Wave.pickedSize(42), "letters shrunk to 14/16 of 48 px (42 px): 1.5 x the shrunk size, not of the setting");
-        near(90, Wave.pickedSize(60), "largest setting, 20 sp (60 px): 1.5 x 60");
-        near(45, Wave.pickedSize(30), "smallest setting, 10 sp (30 px): 1.5 x 30");
+        near(54, Wave.letterSize(5, 5, 36), "default 12 sp letters (36 px): 1.5 x 36");
+        near(63, Wave.letterSize(5, 5, 42), "letters shrunk to 14/16 of 48 px (42 px): 1.5 x the shrunk size, not of the setting");
+        near(90, Wave.letterSize(0, 0, 60), "largest setting, 20 sp (60 px), the star picked: 1.5 x 60");
+        near(45, Wave.letterSize(26, 26, 30), "smallest setting, 10 sp (30 px), the last letter picked: 1.5 x 30");
+    }
+
+    /** Issue 246: only the row under the finger grows; the others, and every row with no finger down (picked -1), keep the text size. */
+    public static void testEveryOtherLetterKeepsTheTextSize() {
+        near(36, Wave.letterSize(4, 5, 36), "the row just above the picked one");
+        near(36, Wave.letterSize(6, 5, 36), "the row just below the picked one");
+        near(36, Wave.letterSize(0, -1, 36), "no finger down: the star");
+        near(36, Wave.letterSize(5, -1, 36), "no finger down: a letter");
     }
 }

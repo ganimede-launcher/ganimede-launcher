@@ -17,7 +17,6 @@ import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.pm.PackageManager;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -41,7 +40,6 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -129,10 +127,7 @@ final class AppList {
         search.setHint(ui.tr("Search apps, contacts, shortcuts…"));
         search.setSingleLine(true);
         search.setImeOptions(EditorInfo.IME_ACTION_GO);
-        GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0x33FFFFFF);
-        pill.setCornerRadius(ui.dp(24));
-        search.setBackground(pill);
+        search.setBackground(ui.round(0x33FFFFFF, 24));
         search.setPaddingRelative(ui.dp(18), ui.dp(10), ui.dp(18), ui.dp(10));
         search.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int b, int c) {}

@@ -71,6 +71,18 @@ public class SummaryTest {
         yes(Summary.waits(new Summary.Rules(true, true, false, false), chat), "chats allowed");
     }
 
+    /** Issue 291 E5: missing seam Summary.chat(category, conversation, hasMessages), to be used by NotifService. */
+    public static void testANotificationWithMessagesIsAChat() {
+        boolean chat = Summary.chat(null, false, true);
+        yes(chat, "android.messages alone must identify a chat, without a category or system conversation");
+        Summary.Note note = new Summary.Note(true, false, false, false, chat, false);
+        yes(!Summary.waits(ON, note), "a messages-only chat must bypass the summary when chats are skipped");
+        yes(Summary.waits(new Summary.Rules(true, true, false, false), note), "chats wait when their exemption is off");
+        yes(Summary.chat("msg", false, false), "the message category still identifies a chat");
+        yes(Summary.chat(null, true, false), "a system conversation still identifies a chat");
+        yes(!Summary.chat(null, false, false), "an ordinary notification is not a chat");
+    }
+
     public static void testSilentOnesWaitOnlyWhenAsked() {
         Summary.Note quiet = new Summary.Note(true, false, false, false, false, true);
         yes(!Summary.waits(ON, quiet), "silent ones already don't disturb");

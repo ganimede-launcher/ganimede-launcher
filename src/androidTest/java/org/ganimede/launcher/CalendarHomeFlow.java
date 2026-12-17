@@ -1,16 +1,20 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withParentIndex;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anything;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -22,9 +26,11 @@ import android.app.Instrumentation;
 import android.content.ContentUris;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.provider.CalendarContract;
 import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.lifecycle.Lifecycle;
@@ -45,7 +51,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Issue 111, Home: the calendar section shows the next three events at most, never scrolls, and a tap on it opens the agenda
@@ -256,5 +264,43 @@ public final class CalendarHomeFlow {
         TextView row = (TextView) rows(launch()).get(0);
         assertEquals("dark text on the white section", Colors.INK, row.getCurrentTextColor());
         assertEquals("no wallpaper shadow on an opaque background", 0f, row.getShadowRadius(), 0f);
+    }
+
+    /**
+     * Issue 276 (N4, Specifica 1 and 8): calendar B hidden from "Scegli i calendari" (R.id.settings_choose_calendars), a
+     * backup made; on another phone with the same accounts the restored file hides B, not A. The other phone: the same two
+     * calendars made again, B first, so that the provider gives them other ids (B's old id is now A's, or nobody's).
+     */
+    @Test public void hiddenCalendarsFollowTheRestoreToAnotherPhone() throws Exception {
+        calendar.close(); // only this test's calendars on the phone
+        CalendarKit a = new CalendarKit("Calendario A"), b = new CalendarKit("Calendario B");
+        a.event("Test event A", 60, 30);
+        b.event("Test event B", 90, 30);
+        assertTrue(ganimede.seed().putBoolean("event_preview", true).commit());
+        ganimede.openSettings();
+        IconsCardFlow.tap(withId(R.id.settings_calendar));
+        IconsCardFlow.tap(withId(R.id.settings_choose_calendars));
+        ListView choice = (ListView) WidgetPanelKit.capture(isAssignableFrom(ListView.class)); // the dialog's: no id of the app's
+        ViewConditionIdlingResource.await("the calendars listed", choice, v -> v.hasWindowFocus() && ((ListView) v).getCount() > 0);
+        // the dialog lists the phone's calendars in the order the app reads them: B's row is at B's place in that list
+        List<Long> listed = new ArrayList<>(Agenda.calendars(choice.getContext()).keySet());
+        int at = listed.indexOf(b.id());
+        assertTrue("fixture: the app reads Calendario B (" + b.id() + ") among " + listed, at >= 0);
+        assertEquals("one row per calendar the app reads", listed.size(), choice.getCount());
+        onData(anything()).inAdapterView(sameInstance(choice)).inRoot(isDialog()).atPosition(at).perform(click()); // unticked: hidden
+        WidgetPanelKit.inFocusedDialog(android.R.id.button1).perform(click()); // Salva
+        ganimede.awaitPref("cal_hidden", "one calendar hidden", v -> v instanceof Set && ((Set<?>) v).size() == 1);
+        Uri file = BackupKit.save(ganimede);
+
+        b.close(); // every calendar of the test account: the phone's calendars are gone with it
+        assertTrue("the settings cleared", ganimede.prefs().edit().clear().commit());
+        CalendarKit b2 = new CalendarKit("Calendario B"), a2 = new CalendarKit("Calendario A"); // closed by clean(), as the account's
+        b2.event("Test event B", 90, 30);
+        a2.event("Test event A", 60, 30);
+        BackupKit.restore(ganimede, file);
+        List<String> shown = new ArrayList<>();
+        for (View row : rows(launch())) shown.add(((TextView) row).getText().toString());
+        assertTrue("A's event is on the Home after the restore: " + shown, shown.stream().anyMatch(t -> t.contains("Test event A")));
+        assertFalse("B, hidden before the backup, is hidden after the restore: " + shown, shown.stream().anyMatch(t -> t.contains("Test event B")));
     }
 }

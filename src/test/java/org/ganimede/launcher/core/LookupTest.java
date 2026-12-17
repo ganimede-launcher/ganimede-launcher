@@ -27,15 +27,35 @@ public final class LookupTest {
         eq(1, done[0], "announced once");
     }
 
-    public static void testANullAnswerIsNeitherStoredNorAnnounced() {
+    public static void testANullAnswerIsNotStoredButCompletesOnMain() {
         Hand work = new Hand(), main = new Hand();
         Lookup<String> lookup = new Lookup<>(work, main);
         int[] done = {0};
         lookup.read("meteo", () -> null, () -> done[0]++);
         work.runAll();
+        eq(0, done[0], "even a failed read completes on main, not on the worker");
         main.runAll();
         eq(null, lookup.get("meteo"), "a failed read is not \"nothing found\"");
-        eq(0, done[0], "nothing to show");
+        eq(1, done[0], "a failed read must run its completion so the caller can settle its token");
+    }
+
+    public static void testAFailedReadSettlesTheAsk() {
+        Hand work = new Hand(), main = new Hand();
+        Lookup<String> lookup = new Lookup<>(work, main);
+        String query = "te", token = query + "\n"; // ContactSearch's Show all token differs from the cache key.
+        eq(true, lookup.asks(token), "the contact read starts");
+        lookup.read(query, () -> null, () -> lookup.settled(token));
+        eq(false, lookup.asks(token), "the same question cannot run twice while work is pending");
+        work.runAll();
+        eq(false, lookup.asks(token), "the question stays pending until main receives the failure");
+        main.runAll();
+        eq(true, lookup.asks(token), "a failed contact read must settle its token so the same question can be retried");
+        eq(null, lookup.get(query), "a failure must leave the answer uncached");
+
+        lookup.read(query, () -> "rows", () -> lookup.settled(token));
+        work.runAll();
+        main.runAll();
+        eq("rows", lookup.get(query), "retrying the same question can recover from a failed read");
     }
 
     public static void testTheTwentyFirstKeyPushesOutTheOldest() {

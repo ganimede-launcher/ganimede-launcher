@@ -375,10 +375,10 @@ public class MediaLayoutTest {
                 on360 = Magnets.mediaWidth(new Magnets.Area(360, 732), 15) - 2 * g.margin();
         near(256, on411, "411 dp: 264 − 2 × 4");
         near(228, on360, "360 dp: 236 − 2 × 4");
-        yes(!g.musicScrolls(on411, 5), "411 dp: five apps at 51.2 dp fill the 256 dp");
-        yes(g.musicScrolls(on411, 6), "411 dp: six at the 48 dp minimum need 288: the row scrolls");
-        yes(!g.musicScrolls(on360, 4), "360 dp: four at 57 dp fill the 228 dp");
-        yes(g.musicScrolls(on360, 5), "360 dp: five at 48 dp need 240: the row scrolls");
+        near(51.2f, g.music(on411, 5).pitch(), "411 dp: five apps at 51.2 dp fill the 256 dp");
+        near(Bricks.TARGET, g.music(on411, 6).pitch(), "411 dp: six stop at the 48 dp minimum, 288 > 256: the row scrolls");
+        near(57, g.music(on360, 4).pitch(), "360 dp: four at 57 dp fill the 228 dp");
+        near(Bricks.TARGET, g.music(on360, 5).pitch(), "360 dp: five at the 48 dp minimum need 240: the row scrolls");
     }
 
     /*

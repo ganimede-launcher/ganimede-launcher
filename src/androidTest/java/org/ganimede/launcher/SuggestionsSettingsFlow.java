@@ -1,7 +1,6 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.openLinkWithUri;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -257,6 +256,53 @@ public final class SuggestionsSettingsFlow {
         switchShows(true);
     }
 
+    /**
+     * Issue 278 (S12, user 17/12): another app's window over the consent, on «Attiva» or only on the title and the text,
+     * cannot make it take a tap: the suggestions stay off and the dialog still asks.
+     */
+    @Test public void theConsentIgnoresTouchesUnderAnOverlay() throws Exception {
+        SuggestionsPlugin.same();
+        page(ganimede, ganimede.seed());
+        tapSwitch();
+        confirmationNames("DuckDuckGo");
+        PhotoEngineFlow.dropsCoveredTaps(R.id.ask_positive, "«Attiva» of «Attivare i suggerimenti di ricerca web?»",
+                () -> Boolean.TRUE.equals(ganimede.prefs().getAll().get(KEY)));
+    }
+
+    /** Issue 278, point 5 (user 17/12): suggestions on, an engine that sends the text to another service asks the consent again. */
+    @Test public void anEngineSendingElsewhereAsksTheConsentAgain() throws Exception {
+        SuggestionsPlugin.same();
+        page(ganimede, ganimede.seed().putBoolean(KEY, true));
+        View page = WidgetPanelKit.capture(SettingsPress.toggle(KEY)).getRootView();
+        pickEngine("Google");
+        confirmationNames("Google");
+        assertNotEquals("off while it asks: nothing typed goes to Google before «Attiva»", Boolean.TRUE, ganimede.prefs().getAll().get(KEY));
+        ganimede.changes(KEY, true, () -> WidgetPanelKit.answerConfirmation(R.id.ask_positive, android.R.id.message, page));
+        switchShows(true);
+        assertEquals("the engine picked", "Google", ganimede.prefs().getString("engine", null));
+    }
+
+    @Test public void cancellingTheNewEnginesConsentLeavesSuggestionsOff() throws Exception {
+        SuggestionsPlugin.same();
+        page(ganimede, ganimede.seed().putBoolean(KEY, true));
+        View page = WidgetPanelKit.capture(SettingsPress.toggle(KEY)).getRootView();
+        pickEngine("Google");
+        confirmationNames("Google");
+        WidgetPanelKit.answerConfirmation(R.id.ask_negative, android.R.id.message, page);
+        assertNotEquals("«Annulla»: the suggestions stay off", Boolean.TRUE, ganimede.prefs().getAll().get(KEY));
+        switchShows(false);
+        assertEquals("the engine is still the one picked", "Google", ganimede.prefs().getString("engine", null));
+    }
+
+    @Test public void anEngineSendingToTheSameServiceAsksNothing() throws Exception {
+        SuggestionsPlugin.same();
+        page(ganimede, ganimede.seed().putBoolean(KEY, true));
+        ganimede.changes("engine", "Perplexity", () -> pickEngine("Perplexity"));
+        onView(withId(android.R.id.message)).check(doesNotExist());
+        assertEquals("Perplexity's suggestions come from DuckDuckGo: still on", Boolean.TRUE, ganimede.prefs().getAll().get(KEY));
+        switchShows(true);
+    }
+
     @Test public void cancelKeepsOff() throws Exception {
         SuggestionsPlugin.same();
         page(ganimede, ganimede.seed());
@@ -326,6 +372,10 @@ public final class SuggestionsSettingsFlow {
         ganimede.openSettings();
         IconsCardFlow.tap(withId(R.id.settings_search));
         onView(SettingsPress.toggle("swipe_search")).check((row, missing) -> { if (missing != null) throw missing; });
+    }
+
+    private static void pickEngine(String engine) {
+        IconsCardFlow.tap(allOf(withId(R.id.settings_choice), withTagValue(is((Object) engine))));
     }
 
     static void tapSwitch() {

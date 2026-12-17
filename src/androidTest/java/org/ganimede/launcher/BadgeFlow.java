@@ -99,6 +99,19 @@ public final class BadgeFlow {
                 badge.getLayout().getHeight() <= badge.getHeight());
     }
 
+    /** Issue 301: access taken away, the badges go; given back, they return without the Home being built again. */
+    @Test
+    public void badgesFollowTheNotificationAccess() {
+        start(ganimede.seed().putString("fav", Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open"));
+        Notifications.fixture("--ei id 1");
+        awaitBadge("1");
+        Notifications.listenerOff();
+        ViewConditionIdlingResource.await("no badge without access", homeView,
+                view -> WidgetPanelKit.descendantsWithId(view, R.id.entry_badge).isEmpty());
+        Notifications.listenerOn();
+        awaitBadge("1");
+    }
+
     @Test
     public void folderBadgeIsTheSumOfItsApps() {
         String fixture = Notifications.FIXTURE + "/" + Notifications.FIXTURE + ".Open";

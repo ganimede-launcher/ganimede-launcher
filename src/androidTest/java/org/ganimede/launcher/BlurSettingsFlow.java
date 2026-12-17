@@ -17,6 +17,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -38,13 +39,14 @@ import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.InjectEventSecurityException;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
 import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.GeneralSwipeAction;
 import androidx.test.espresso.action.MotionEvents;
 import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -60,13 +62,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 /**
  * Issue 200, Specifica approvata 1-7: the blur controls of Customize with no part picked ("More for Whole screen"), and the
- * blur behind the Home's and Settings' windows, read from the window itself (the value set, never the pixels: the CI emulator
- * may not draw the blur): its attributes' FLAG_BLUR_BEHIND and getBlurBehindRadius(). Prefs: "blur_home" (%, default 0),
- * "blur_on" (default off), "blur" (%, default 50); 100 % is 150 px. Ids (res/values/ids.xml, on the real slider rows as
- * folder_alpha_control): blur_home_control, blur_control; the switch is SettingsKit.toggle's settings_toggle tagged "blur_on".
+ * wallpaper's blur on the Home's and Settings' own SurfaceFlinger layers (never the pixels).
+ * Issue 284 (option B): that blur is the window's own background blur (Window.setBackgroundBlurRadius on a translucent
+ * theme), observed as blurRegions on the activity window's layer; FLAG_BLUR_BEHIND,
+ * the window manager's blur that comes late and drops on each return, is never set. Prefs: "blur_home" (%, default 0),
+ * "blur_on" (default off), "blur" (%, default 50); 100 % is 150 px. Ids (res/values/ids.xml, on the real slider rows):
+ * blur_home_control, blur_control; the switch is SettingsKit.toggle's settings_toggle tagged "blur_on".
  * Motion's pop-ups blur through Window.setBackgroundBlurRadius, which has no public getter: their radius is Blur.popup's
  * (core BlurTest), checked on an emulator that draws blurs. Android 12 (API 31) only: below it the controls are absent
  * (Specifica 5). Specifica 9, 10: while a finger holds a blur slider, on its bar or on its − or +, the sheet stays the real
@@ -87,8 +92,8 @@ public final class BlurSettingsFlow {
 
     @After public void close() {
         if (blursSetting != null) Shell.restoreSetting("global", "disable_window_blurs", blursSetting);
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
     }
 
     /** Customize, the Whole screen tab, and its "More" sheet, where the wallpaper's and the whole screen's options are. */
@@ -116,22 +121,148 @@ public final class BlurSettingsFlow {
                 .getSystemService(WindowManager.class).isCrossWindowBlurEnabled();
     }
 
-    /** The blur behind {@code w} as the window manager gets it: its radius while FLAG_BLUR_BEHIND is on, else none. */
-    private static int behind(Window w) {
-        WindowManager.LayoutParams lp = w.getAttributes();
-        return (lp.flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0 ? lp.getBlurBehindRadius() : 0;
+    /** Whether the window manager blurs behind {@code w} (FLAG_BLUR_BEHIND): the way issue 284 drops. */
+    private static boolean behind(Window w) {
+        return (w.getAttributes().flags & WindowManager.LayoutParams.FLAG_BLUR_BEHIND) != 0;
     }
 
-    private static int radius(Window w) {
-        int[] r = new int[1];
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = behind(w));
-        return r[0];
+    private static <T> T onMain(java.util.function.Supplier<T> read) {
+        Object[] r = new Object[1];
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> r[0] = read.get());
+        @SuppressWarnings("unchecked") T t = (T) r[0];
+        return t;
     }
 
-    /** Waits, on the views' own layout and draw events, until the blur behind the window is {@code px}, then checks it. */
-    private static void awaitRadius(String what, Window w, View any, int px) {
-        ViewConditionIdlingResource.await(what + " (" + px + " px)", any, v -> behind(w) == px);
-        assertEquals(what, px, radius(w));
+    /**
+     * AOSP LayerSnapshot.cpp (android14-qpr3-release:253,295-304; android15-release:249-252,294-303):
+     * Layer [id] name, then visible reason=...blurRegions.size().
+     * SurfaceFlinger.cpp (android16-release:6212) adds "(bottom to top)" to the Composition list heading.
+     * SurfaceFlinger.cpp (android12-release:5059-5067) and LayerFECompositionState.cpp (:81-92): * Layer pointer (name),
+     * then blurRegions { {radius=Nu, ... }. Only the Composition list/layers section describes the composed windows.
+     */
+    private static List<BlurLayer> blurLayers(String dump, String title) {
+        List<BlurLayer> layers = new ArrayList<>();
+        java.util.regex.Matcher composition = Pattern.compile("(?ms)^Composition (?:list(?: \\(bottom to top\\))?|layers)\\r?\\n(.*?)"
+                + "(?=^(?:Input list|Offscreen Layers|Displays \\(|Layer Hierarchy)|\\z)").matcher(dump);
+        if (!composition.find()) return layers;
+        Pattern name = Pattern.compile(Pattern.quote(title) + "(?:#\\d+)?(?:\\s*\\(BLAST\\)(?:#\\d+)?)?");
+        Pattern header = Pattern.compile("^[ \\t]*(?:Layer \\[(\\d+)\\] ([^\\r\\n]+)|\\* Layer (\\S+) \\(([^\\r\\n]+)\\))\\r?\\n");
+        for (String block : composition.group(1).split("(?m)(?=^[ \\t]*(?:Layer \\[|\\* Layer ))")) {
+            java.util.regex.Matcher h = header.matcher(block);
+            if (!h.find() || !name.matcher(h.group(1) != null ? h.group(2) : h.group(4)).matches()) continue;
+            if (h.group(1) != null) {
+                java.util.regex.Matcher visible = Pattern.compile("(?m)^[ \\t]+visible reason=([^\\r\\n]*)").matcher(block);
+                if (!visible.find()) continue;
+                java.util.regex.Matcher count = Pattern.compile("\\bblurRegions\\.size\\(\\)=(\\d+)").matcher(visible.group(1));
+                layers.add(new BlurLayer("Layer[" + h.group(1) + "]", count.find() ? Integer.parseInt(count.group(1)) : 0, List.of()));
+            } else {
+                List<Integer> radii = new ArrayList<>();
+                java.util.regex.Matcher regions = Pattern.compile("(?s)\\bblurRegions \\{(.*?)\\n[ \\t]*\\}").matcher(block);
+                if (regions.find()) {
+                    java.util.regex.Matcher radius = Pattern.compile("\\{radius=(\\d+)u\\b").matcher(regions.group(1));
+                    while (radius.find()) radii.add(Integer.parseInt(radius.group(1)));
+                    assertFalse("unreadable legacy blurRegions: " + block, radii.isEmpty());
+                }
+                layers.add(new BlurLayer("Layer@" + h.group(3), (int) radii.stream().filter(r -> r > 0).count(), radii));
+            }
+        }
+        return layers;
+    }
+
+    private record BlurLayer(String id, int regions, List<Integer> radii) {
+        boolean matches(int px) {
+            return (regions > 0) == (px > 0) && radii.stream().allMatch(r -> r == px);
+        }
+    }
+
+    /** A positive observation pins the window's layer; losing that layer must never pass an off check. */
+    private static final class SurfaceBlur {
+        private final ActivityScenario<Activity> scenario;
+        private final Window w;
+        private final String title;
+        private String layer;
+
+        SurfaceBlur(ActivityScenario<Activity> scenario) {
+            this.scenario = scenario;
+            w = window(scenario);
+            title = onMain(() -> w.getAttributes().getTitle().toString());
+            assertTrue("the activity window title contains its package/component: " + title, title.startsWith(GanimedeRule.PKG + "/"));
+        }
+
+        // Core BlurTest verifies percent-to-radius values; the new compositor exposes only blur-region presence.
+        void awaitRadius(String what, View any, int px) {
+            assertTrue(what + ": prove blur present before checking it is absent", layer != null || px > 0);
+            assertTrue(what + ": the activity's theme must be translucent", translucent(scenario));
+            BlurLayer[] observed = new BlurLayer[1];
+            ViewConditionIdlingResource.await(what + " (own blur " + (px > 0 ? "present" : "absent") + ", " + title + ")", any, v -> {
+                if (behind(w)) return true;
+                // Shell.run reads UiAutomation.executeShellCommand's descriptor to EOF and closes it.
+                for (BlurLayer at : blurLayers(Shell.run("dumpsys SurfaceFlinger"), title)) {
+                    if ((layer == null || layer.equals(at.id)) && at.matches(px)) {
+                        observed[0] = at;
+                        return true;
+                    }
+                }
+                // SurfaceFlinger can latch after pre-draw; keep draw callbacks flowing until its state agrees.
+                v.postInvalidateOnAnimation();
+                return false;
+            });
+            assertFalse(what + ": FLAG_BLUR_BEHIND must be absent", onMain(() -> behind(w)));
+            assertTrue(what + ": the activity's own layer must exist", observed[0] != null);
+            layer = observed[0].id;
+            for (int radius : observed[0].radii) assertEquals(what + ": legacy BlurRegion radius", px, radius);
+        }
+    }
+
+    /** Whether the activity's theme is translucent: Android draws a window's own background blur only then. */
+    private static boolean translucent(ActivityScenario<Activity> scenario) {
+        boolean[] on = new boolean[1];
+        scenario.onActivity(a -> {
+            android.content.res.TypedArray t = a.getTheme().obtainStyledAttributes(new int[]{android.R.attr.windowIsTranslucent});
+            on[0] = t.getBoolean(0, false);
+            t.recycle();
+        });
+        return on[0];
+    }
+
+    /** Dump fixtures follow the AOSP printers above; input entries and other windows must never satisfy a blur check. */
+    @Test public void surfaceFlingerBlurIsScopedToTheActivityCompositionLayer() {
+        String title = "org.ganimede.launcher/org.ganimede.launcher.SettingsActivity";
+        String modern = "Composition list\nLayerStack=0\n"
+                + "  Layer [10] " + title + "#10\n    visible reason= color{1,1,1,1}\n"
+                + "  Layer [11] " + title + "#10(BLAST)#11\n    visible reason= buffer=1 blurRegions.size()=1\n"
+                + "  Layer [12] " + title + "Extra#12\n    visible reason= blurRegions.size()=3\n"
+                + "  Layer [13] SurfaceView[" + title + "]#13\n    visible reason= blurRegions.size()=1\n"
+                + "  Layer [14] Dim Layer for - Task=1\n    visible reason= backgroundBlurRadius=150\n"
+                + "Input list\n  Layer [11] " + title + "#10(BLAST)#11\n    visible reason= blurRegions.size()=7\n";
+        List<BlurLayer> layers = blurLayers(modern, title);
+        assertEquals("only the activity's own composition layers", 2, layers.size());
+        assertTrue("the unblurred parent still exists", layers.get(0).matches(0));
+        assertTrue("the window's buffer layer is blurred", layers.get(1).matches(30));
+        assertTrue("API 36's heading", blurLayers(modern.replace("Composition list", "Composition list (bottom to top)"), title).get(1).matches(30));
+        BlurLayer off = blurLayers(modern.replace(" buffer=1 blurRegions.size()=1", " buffer=2"), title).get(1);
+        assertEquals("off keeps the same layer identity", layers.get(1).id, off.id);
+        assertTrue("off means an existing layer without blur regions, despite the input entry", off.matches(0));
+        assertFalse("off cannot pass an on check", off.matches(30));
+        assertTrue("a missing activity is not an unblurred layer", blurLayers(modern, title + "Missing").isEmpty());
+        assertTrue("an invisible layer cannot pass", blurLayers("Composition list\n  Layer [11] " + title
+                + "#11\n    invisible reason= hidden by parent\nInput list\n", title).isEmpty());
+
+        String legacy = "Composition layers\n* Layer 0x10 (" + title + "#10)\n"
+                + "      alpha=1 backgroundBlurRadius=0\n"
+                + "      blurRegions {\n           {radius=30u, cornerRadii=[0, 0, 0, 0], alpha=1, rect=[0, 0, 100, 100]\n      }\n"
+                + "* Layer 0x11 (org.ganimede.launcher.Popup#11)\n"
+                + "      blurRegions {\n           {radius=150u, alpha=1, rect=[0, 0, 100, 100]\n      }\n"
+                + "Displays (1 entries)\n";
+        layers = blurLayers(legacy, title);
+        assertEquals("legacy also excludes other windows", 1, layers.size());
+        assertTrue("legacy exposes the exact radius", layers.get(0).matches(30));
+        assertFalse("the wrong legacy radius fails", layers.get(0).matches(60));
+        off = blurLayers(legacy.replace("radius=30u", "radius=0u"), title).get(0);
+        assertEquals("legacy off keeps the same layer", layers.get(0).id, off.id);
+        assertTrue("a zero-radius legacy region draws no blur", off.matches(0));
+        assertFalse("blur-behind is not an own BlurRegion", blurLayers(legacy.replace("blurRegions", "otherRegions")
+                .replace("backgroundBlurRadius=0", "backgroundBlurRadius=150"), title).get(0).matches(30));
     }
 
     /** Specifica 1, 2: the wallpaper's slider and the blur switch are in the sheet; the strength slider only with the switch on. */
@@ -151,45 +282,58 @@ public final class BlurSettingsFlow {
         onView(withId(R.id.blur_control)).check(matches(isDisplayed()));
     }
 
-    /** Specifica 4, 6: the preview follows the wallpaper's slider: the radius on Settings' window moves with blur_home. */
+    /**
+     * Specifica 4, 6: Settings' own layer stays blurred when blur_home changes above 0 %, and loses its blur at 0 %.
+     * Issue 284: through the window's own background, as the Home's (Settings shows the wallpaper the same way).
+     */
     @Test public void theWallpaperSliderMovesTheSettingsWindowRadius() {
         assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
         assertTrue("the CI emulator draws no window blurs: the blur controls are greyed (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 100).commit();
         openScreenSheet();
-        Window w = window(settings);
+        SurfaceBlur blur = new SurfaceBlur(settings);
         View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
-        awaitRadius("blur_home 100 %: Settings' window shows the 150 px cap", w, sheet, 150);
+        blur.awaitRadius("blur_home 100 %: Settings' own layer is blurred", sheet, 150);
         SettingsPress.step(R.id.blur_home_control, false, 1);
         int percent = ganimede.prefs().getInt("blur_home", 100);
-        assertTrue("one step down saved a lower blur_home, got " + percent, percent < 100);
-        awaitRadius("blur_home " + percent + " %: the radius follows the slider", w, sheet, percent * 150 / 100);
-        assertTrue("the radius went down from 150 px", radius(w) < 150);
+        assertTrue("one step down saved a positive, lower blur_home, got " + percent, percent > 0 && percent < 100);
+        blur.awaitRadius("blur_home " + percent + " %: the slider keeps Settings' own layer blurred", sheet, percent * 150 / 100);
+        onView(SettingsPress.control(R.id.blur_home_control, R.id.settings_slider)).perform(scrollTo());
+        SettingsPress.awaitReady(SettingsPress.control(R.id.blur_home_control, R.id.settings_slider));
+        onView(SettingsPress.control(R.id.blur_home_control, R.id.settings_slider)).perform(
+                new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, GeneralLocation.CENTER_LEFT, Press.FINGER));
+        assertEquals("the slider reached blur_home 0 %", 0, ganimede.prefs().getInt("blur_home", -1));
+        blur.awaitRadius("blur_home 0 %: the same Settings layer has no blur regions", sheet, 0);
     }
 
-    /** Specifica 2, 6: the Home has blur_home's radius; the app list, with blur_on, has blur's. */
+    /**
+     * Specifica 2, 6: the Home has blur_home's radius; the app list, with blur_on, has blur's. Issue 284: through the Home
+     * window's own background, its theme translucent, never FLAG_BLUR_BEHIND.
+     */
     @Test public void theHomeHasTheWallpaperBlurAndTheListTheBlurStrength() {
         assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 20).putBoolean("blur_on", true).putInt("blur", 60).commit();
         home = WidgetPanelKit.launchHome();
-        Window w = window(home);
+        SurfaceBlur blur = new SurfaceBlur(home);
         View screen = WidgetPanelKit.capture(R.id.home_screen), pane = WidgetPanelKit.capture(R.id.app_list_screen);
-        awaitRadius("Home: blur_home 20 % of 150 px", w, screen, 30);
+        blur.awaitRadius("Home: blur_home 20 % blurs its own layer", screen, 30);
         onView(withId(R.id.home_screen)).perform(swipeUp());
         ViewConditionIdlingResource.await("app list open", pane, View::isShown);
-        awaitRadius("app list with blur_on: blur 60 % of 150 px", w, pane, 90);
+        blur.awaitRadius("app list with blur_on: blur 60 % blurs its own layer", pane, 90);
     }
 
     /** Specifica 6: with blur_on off the app list keeps the Home's blur_home radius, not blur's. */
     @Test public void withBlurOffTheListKeepsTheWallpaperBlur() {
         assumeTrue("the blur behind a window is Android 12's (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 20).putBoolean("blur_on", false).putInt("blur", 60).commit();
         home = WidgetPanelKit.launchHome();
-        Window w = window(home);
+        SurfaceBlur blur = new SurfaceBlur(home);
         View pane = WidgetPanelKit.capture(R.id.app_list_screen);
         onView(withId(R.id.home_screen)).perform(swipeUp());
         ViewConditionIdlingResource.await("app list open", pane, View::isShown);
-        awaitRadius("app list with blur_on off: blur_home 20 % of 150 px", w, pane, 30);
+        blur.awaitRadius("app list with blur_on off: blur_home 20 % still blurs its own layer", pane, 30);
     }
 
     /** Specifica 5: below Android 12 there is no blur to set, so neither control is offered. */
@@ -205,18 +349,20 @@ public final class BlurSettingsFlow {
     /**
      * Issue 203, Specifica 1-3: with window blurs turned off in Developer options (disable_window_blurs = 1, put back after),
      * the three controls stay in the sheet, greyed and off down to their bars and switch, the switch's summary naming
-     * Developer options (battery saver first, if on), read by TalkBack on the row; a tap changes nothing, the saved values and the Settings window's radius
-     * stay. Turned back, the controls follow the system by themselves: on where it draws blurs, the line gone.
+     * Developer options (battery saver first, if on), read by TalkBack on the row; a tap changes nothing, the saved values
+     * stay. Its own layer proves blur present, absent, present; back on, the controls recover by themselves, the line gone.
      */
     @Test public void blursTurnedOffBySystemGreyTheControlsUnderTheReason() {
         assumeTrue("the blur controls are offered from Android 12 (API 31)", Build.VERSION.SDK_INT >= 31);
+        assertTrue("the CI emulator draws no window blurs (issue 203)", drawn());
         ganimede.seed().putInt("blur_home", 40).putBoolean("blur_on", true).putInt("blur", 70).commit();
-        boolean before = drawn();
-        blursSetting = Shell.putSetting("global", "disable_window_blurs", "1");
         openScreenSheet();
+        SurfaceBlur blur = new SurfaceBlur(settings);
+        View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
+        blur.awaitRadius("before system blurs off: Settings' own layer is blurred", sheet, 60);
+        blursSetting = Shell.putSetting("global", "disable_window_blurs", "1");
         android.content.Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
         String why = T.t(app, Blur.reason(app.getSystemService(PowerManager.class).isPowerSaveMode(), true));
-        View sheet = WidgetPanelKit.capture(R.id.menu_sheet);
         ViewConditionIdlingResource.await("the blur controls greyed under the reason", sheet, v -> {
             TextView line = reason(v);
             return line != null && why.contentEquals(line.getText()) && !v.findViewById(R.id.blur_home_control).isEnabled();
@@ -235,15 +381,15 @@ public final class BlurSettingsFlow {
         assertEquals("a tap on the greyed switch leaves blur_on on", true, p.getBoolean("blur_on", false));
         assertEquals("blur_home kept", 40, p.getInt("blur_home", 0));
         assertEquals("blur kept", 70, p.getInt("blur", 0));
-        awaitRadius("blurs off: Settings' window keeps blur_home 40 % of 150 px, the system draws none", window(settings), sheet, 60);
+        blur.awaitRadius("blurs off: the same Settings layer has no blur regions", sheet, 0);
         Shell.restoreSetting("global", "disable_window_blurs", blursSetting);
         blursSetting = null;
         ViewConditionIdlingResource.await("the blur controls as the system allows again", sheet,
-                v -> v.findViewById(R.id.blur_home_control).isEnabled() == before && (reason(v) == null) == before);
+                v -> v.findViewById(R.id.blur_home_control).isEnabled() && reason(v) == null);
         onView(allOf(withId(R.id.blur_home_control), isDescendantOfA(withId(R.id.menu_sheet)))).perform(scrollTo())
-                .check(matches(before ? isEnabled() : not(isEnabled())));
+                .check(matches(isEnabled()));
         assertEquals("blur_home kept after the system's switch", 40, ganimede.prefs().getInt("blur_home", 0));
-        awaitRadius("blurs back: Settings' window has blur_home 40 % of 150 px", window(settings), sheet, 60);
+        blur.awaitRadius("blurs back: the same Settings layer is blurred again, by itself", sheet, 60);
     }
 
     /** Specifica 9, 10: while the finger holds "Blur the wallpaper" only that slider shows on the sheet; lifted, the sheet is back. */

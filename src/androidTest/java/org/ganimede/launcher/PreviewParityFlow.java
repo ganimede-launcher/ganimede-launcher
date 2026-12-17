@@ -43,8 +43,8 @@ public final class PreviewParityFlow {
     private MediaSession session;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (calendar != null) calendar.close();
         if (media != null) media.close();
         if (session != null) {

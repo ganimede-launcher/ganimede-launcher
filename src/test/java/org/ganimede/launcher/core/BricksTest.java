@@ -156,18 +156,6 @@ public class BricksTest {
         eq(0, Bricks.customizeHeight(300, 1080, 2424, 2.625f), "a window narrower than the column and the margins (300 < 378 px): no preview, never a negative height");
     }
 
-    /**
-     * Rule 27, issue 238 (user, 7/12: the 80 dp button stays, the preview is shorter by about 32 dp and that is accepted):
-     * the miniature keeps the phone's shape, so the height the pinned controls leave it limits its width too.
-     */
-    public static void testThePreviewShortenedForThePinnedControlsIsNarrowerInThePhonesShape() {
-        eq(702, Bricks.previewWidth(1576, 1080, 2424), "at its full height on the CI phone: 1576 × 1080 / 2424 = 702.2 px, min(268, window − 144) dp");
-        eq(665, Bricks.previewWidth(Bricks.previewHeight(1576, 1576, 0, 84), 1080, 2424),
-                "the controls lack 32 dp = 84 px: 1492 px tall, 1492 × 1080 / 2424 = 664.8 px wide, narrower than 702");
-        eq(536, Bricks.previewWidth(858, 1600, 2560), "the tablet: 858 × 1600 / 2560 = 536.25 px, its 268 dp");
-        eq(0, Bricks.previewWidth(0, 1080, 2424), "no height left: no width");
-    }
-
     /*
      * Issue 248, defect D1 (CI 48307409413: ButtonFaderLayoutFlow.switchedOffTheColumnIsOffAndTheButtonHidden and
      * SettingsPagesFlow.buttonPageFromSettings, "settings_button_toggle" not displayed). Spec 3: on the button page the

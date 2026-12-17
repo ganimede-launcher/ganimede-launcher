@@ -46,8 +46,8 @@ public final class CalendarBrickFlow {
     private CalendarKit calendar;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (calendar != null) calendar.close();
     }
 

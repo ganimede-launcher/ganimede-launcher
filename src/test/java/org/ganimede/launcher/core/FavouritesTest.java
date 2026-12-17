@@ -33,18 +33,38 @@ public class FavouritesTest {
         eq(false, Favourites.showHint(2, true), "something is drawn");
     }
 
+    // Issue 276 (B4, Specifica 7): "Move up" and "Move down" go between the favourites the Home draws. API asked of the dev:
+    // Favourites.canMoveUp(onFavourites, drawn, at), Favourites.canMoveDown(onFavourites, drawn, at) and
+    // Favourites.moved(favs, drawn, at, by), with drawn = Favourites.positions(...) (the places in the saved list the Home
+    // draws), at the pressed favourite's place in the saved list (-1: not a favourite), by -1 up or +1 down. The old
+    // canMoveUp(onFavourites, at) and canMoveDown(onFavourites, at, size) go (rule 5).
+    private static final List<Integer> ALL_THREE = List.of(0, 1, 2);
+
     public static void testMoveRowsAreOfferedOnlyOnTheFavouritesList() {
-        eq(false, Favourites.canMoveUp(false, 2), "a favourite pressed in the alphabetical list: no Move up");
-        eq(false, Favourites.canMoveDown(false, 0, 3), "a favourite pressed in the alphabetical list: no Move down");
-        eq(true, Favourites.canMoveUp(true, 2), "on the favourites list, not first: Move up");
-        eq(true, Favourites.canMoveDown(true, 0, 3), "on the favourites list, not last: Move down");
+        eq(false, Favourites.canMoveUp(false, ALL_THREE, 2), "a favourite pressed in the alphabetical list: no Move up");
+        eq(false, Favourites.canMoveDown(false, ALL_THREE, 0), "a favourite pressed in the alphabetical list: no Move down");
+        eq(true, Favourites.canMoveUp(true, ALL_THREE, 2), "on the favourites list, not first: Move up");
+        eq(true, Favourites.canMoveDown(true, ALL_THREE, 0), "on the favourites list, not last: Move down");
     }
 
     public static void testTheFirstFavouriteCannotGoUpAndTheLastCannotGoDown() {
-        eq(false, Favourites.canMoveUp(true, 0), "first");
-        eq(false, Favourites.canMoveDown(true, 2, 3), "last");
-        eq(false, Favourites.canMoveUp(true, -1), "not a favourite at all");
-        eq(false, Favourites.canMoveDown(true, -1, 3), "not a favourite at all");
+        eq(false, Favourites.canMoveUp(true, ALL_THREE, 0), "first");
+        eq(false, Favourites.canMoveDown(true, ALL_THREE, 2), "last");
+        eq(false, Favourites.canMoveUp(true, ALL_THREE, -1), "not a favourite at all");
+        eq(false, Favourites.canMoveDown(true, ALL_THREE, -1), "not a favourite at all");
+    }
+
+    public static void testMoveUpSwapsWithTheFavouriteDrawnAbove() {
+        List<String> favs = List.of("a", "gone", "b");
+        List<Integer> drawn = List.of(0, 2); // "gone": uninstalled, or of a paused work profile; the Home draws a, then b
+        eq(true, Favourites.canMoveUp(true, drawn, 2), "b has a drawn favourite above it: Move up");
+        eq(List.of("b", "gone", "a"), Favourites.moved(favs, drawn, 2, -1), "Move up on b: b and a swap, gone keeps its place");
+        eq(List.of("b", "gone", "a"), Favourites.moved(favs, drawn, 0, 1), "Move down on a: the same swap");
+    }
+
+    public static void testTheLastDrawnFavouriteCannotGoDown() {
+        eq(false, Favourites.canMoveDown(true, List.of(0), 0), "[a, gone]: a is the last favourite drawn, no Move down");
+        eq(false, Favourites.canMoveUp(true, List.of(1), 1), "[gone, a]: a is the first favourite drawn, no Move up");
     }
 
     // Issue 185. API asked of the dev: Favourites.canToggle(entry), Favourites.newFolderIsFavourite(fromList).

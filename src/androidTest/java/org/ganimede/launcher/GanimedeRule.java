@@ -144,7 +144,7 @@ public final class GanimedeRule extends ExternalResource {
 
     @Override
     protected void after() {
-        if (home != null) home.close();
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         try {
             finishAll();
         } catch (InterruptedException e) {

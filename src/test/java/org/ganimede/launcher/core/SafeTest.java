@@ -4,6 +4,25 @@ import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
 public class SafeTest {
+    /** Issue 293 G7: Safe's formatting tests cannot detect a caller passing the original exception to Android's log. */
+    public static void testNoLogCarriesAThrowable() throws java.io.IOException {
+        java.nio.file.Path root = java.nio.file.Path.of("src/main/java");
+        java.util.List<String> leaks = new java.util.ArrayList<>();
+        java.util.regex.Pattern throwable = java.util.regex.Pattern.compile(
+                "\\bLog\\.[wei]\\(\\s*\"[^\"]*\"\\s*,[^;]*,\\s*[a-zA-Z_$][\\w$]*\\s*\\)\\s*;");
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(root)) {
+            for (java.nio.file.Path file : files.filter(p -> p.toString().endsWith(".java")).sorted().toList()) {
+                String source = java.nio.file.Files.readString(file);
+                java.util.regex.Matcher call = throwable.matcher(source);
+                while (call.find()) {
+                    long line = source.substring(0, call.start()).chars().filter(c -> c == '\n').count() + 1;
+                    leaks.add(root.relativize(file) + ":" + line + " " + call.group().strip());
+                }
+            }
+        }
+        eq(java.util.List.of(), leaks, "Log.w/e/i must log the exception class only, never a Throwable");
+    }
+
     public static void testPrintableDropsControlAndDirectionCharacters() {
         eq("Milano  Centro", Safe.printable("Milano\n\u0085Centro", 48), "control characters become spaces");
         eq("Roma", Safe.printable("‮Roma⁦‏", 48), "direction overrides are removed");
@@ -51,6 +70,24 @@ public class SafeTest {
         eq(body, got.body(), what + ": body");
     }
 
+    /**
+     * Issue 278 (S12, user 17/12): a consent button drops, and says so, a tap Android marks as reaching it through another
+     * app's window: MotionEvent.FLAG_WINDOW_IS_OBSCURED (0x1, the point tapped covered) or FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+     * (0x2, API 29: only another part of the window covered, say the title and text, «Attiva» left in sight).
+     */
+    public static void testATapThroughAnotherAppsWindowIsCoveredEvenWhenOnlyPartly() {
+        yes(Safe.covered(0x1), "FLAG_WINDOW_IS_OBSCURED: the point tapped is under another app's window");
+        yes(Safe.covered(0x2), "FLAG_WINDOW_IS_PARTIALLY_OBSCURED: another app covers part of the dialog, not the button");
+        yes(Safe.covered(0x1 | 0x2), "both marks");
+        yes(Safe.covered(0x2 | 0x8), "partly covered, with another mark (FLAG_IS_GENERATED_GESTURE)");
+    }
+
+    public static void testATapWithoutACoverMarkGoesThrough() {
+        yes(!Safe.covered(0), "an ordinary tap");
+        yes(!Safe.covered(0x8), "FLAG_IS_GENERATED_GESTURE alone");
+        yes(!Safe.covered(0x80000000), "FLAG_TAINTED alone");
+    }
+
     public static void testOnlyVisibilitySecretIsSecret() {
         yes(Safe.secret(-1), "Notification.VISIBILITY_SECRET");
         yes(!Safe.secret(0) && !Safe.secret(1), "private and public notifications are not secret");
@@ -74,5 +111,15 @@ public class SafeTest {
         eq(java.util.List.of("http://1.org", "https://www.2.org", "http://3.org"), Safe.webLinks(java.util.List.of(
                 "http://1.org", "http://1.org", "www.2.org", "https://www.2.org", "http://3.org", "http://4.org")), "once each, three");
         eq(java.util.List.of(), Safe.webLinks(java.util.List.of()), "none");
+    }
+
+    /**
+     * Issue 270, defect 5: an app the list leaves out (Apps.read: an app being updated) is logged by the exception's class
+     * only; its component and the exception's message say which apps are on the phone, and the log outlives the moment.
+     * Expected API: Safe.leftOut(Throwable e), the whole line Apps.read writes with Log.w and no Throwable argument.
+     */
+    public static void testAnAppLeftOutIsLoggedByTheExceptionClassOnly() {
+        String line = Safe.leftOut(new SecurityException("Package com.bank.app is not visible to user 10"));
+        eq("app left out: java.lang.SecurityException", line, "the line names the exception's class and nothing else");
     }
 }

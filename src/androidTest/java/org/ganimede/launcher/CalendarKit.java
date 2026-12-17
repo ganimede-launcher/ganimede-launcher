@@ -47,12 +47,17 @@ final class CalendarKit implements AutoCloseable {
     }
 
     CalendarKit() {
+        this("Test calendar");
+    }
+
+    /** A calendar of the test account with that name (issue 276: two of them, to hide one); close deletes every one of the account. */
+    CalendarKit(String name) {
         asShell(() -> {
             ContentValues v = new ContentValues();
             v.put(CalendarContract.Calendars.ACCOUNT_NAME, ACCOUNT);
             v.put(CalendarContract.Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL);
             v.put(CalendarContract.Calendars.NAME, ACCOUNT);
-            v.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, "Test calendar");
+            v.put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, name);
             v.put(CalendarContract.Calendars.CALENDAR_COLOR, 0xFF3F8EF7);
             v.put(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL, CalendarContract.Calendars.CAL_ACCESS_OWNER);
             v.put(CalendarContract.Calendars.OWNER_ACCOUNT, ACCOUNT);
@@ -63,6 +68,9 @@ final class CalendarKit implements AutoCloseable {
             calendar = ContentUris.parseId(made);
         });
     }
+
+    /** The calendar's row id in the provider: what the app's lists are keyed by (Agenda.calendars). */
+    long id() { return calendar; }
 
     /** An event starting {@code fromNow} minutes from now (negative: already started) and lasting {@code minutes}: its id. */
     long event(String title, long fromNow, long minutes) {

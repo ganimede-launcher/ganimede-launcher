@@ -235,19 +235,6 @@ public class IconSetTest {
         yes(!IconSet.needed(prefs), "its key gone, nothing needs the set");
     }
 
-    /** Fable c3 P2-1: an uninstalled app's picked icons are found by its package, nothing else's (not a longer package name). */
-    public static void testPickedKeysOfPackage() {
-        java.util.Map<String, Object> prefs = new java.util.HashMap<>();
-        prefs.put(IconSet.pickedKey("com.a/com.a.Main"), "builtin:arcticons|okay");
-        prefs.put(IconSet.pickedKey("com.a/com.a.Other"), "builtin:arcticons|okay");
-        prefs.put(IconSet.pickedKey("com.ab/com.ab.Main"), "builtin:arcticons|okay");
-        prefs.put(IconSet.pickedKey("f:12"), "builtin:arcticons|okay");
-        prefs.put(IconSet.pickedKey("com.a/com.a.Main#10"), "builtin:arcticons|okay"); // the same app in a work profile stays
-        prefs.put("rn:com.a/com.a.Main", "x");
-        eq(java.util.Set.of("icon:com.a/com.a.Main", "icon:com.a/com.a.Other"), new java.util.HashSet<>(IconSet.pickedKeysOf(prefs, "com.a")),
-                "both of com.a's entries, not com.ab, its work-profile copy, a folder or a rename");
-    }
-
     /** Issue 095: a change of pack asks first only when it changes the pack and icons were picked (any entry, any profile). */
     public static void testAsksBeforePackOnlyWithPickedIcons() {
         java.util.Map<String, Object> prefs = new java.util.HashMap<>(java.util.Map.of("icon_pack", "com.old.icons", "rn:x", "y"));
@@ -431,5 +418,18 @@ public class IconSetTest {
     public static void testAnInstalledPackIsAPack() {
         yes(IconSet.isPack("com.pack.icons", java.util.Set.of("com.other.icons", "com.pack.icons")), "a pack IconPacks.packs() lists:"
                 + " chosen as icon_pack, or an icon picked from it");
+    }
+
+    /**
+     * Issue 270, defect 3: an icon pack the user picks may list any number of items in its appfilter, and every one read is
+     * kept in memory; past the cap the rest is left, so a hostile or broken pack never runs the Home out of memory at each
+     * start (a real pack lists far fewer). Expected API: IconSet.readsMore(int itemsRead), asked by IconPacks for each item of
+     * the appfilter, both when it loads the pack and when it lists the pack's icons for the picker.
+     */
+    public static void testAPacksAppfilterIsReadUpTo100000Items() {
+        yes(IconSet.readsMore(0), "nothing read yet: the first item is read");
+        yes(IconSet.readsMore(99_999), "99 999 items read: the 100 000th is read too");
+        yes(!IconSet.readsMore(100_000), "100 000 items read: the rest of the appfilter is left");
+        yes(!IconSet.readsMore(Integer.MAX_VALUE), "any count past the cap: nothing more is read");
     }
 }

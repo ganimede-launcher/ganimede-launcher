@@ -1,7 +1,6 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -71,12 +70,6 @@ public final class FolderPopupSizeFlow {
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && FolderLookFlow.entriesLaidOut(v));
     }
 
-    private void closePopup() {
-        View popup = WidgetPanelKit.capture(R.id.folder_popup);
-        pressBack();
-        ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow());
-    }
-
     private static int popupWidth() { return WidgetPanelKit.capture(R.id.folder_popup).getWidth(); }
 
     static void awaitNotice() {
@@ -104,7 +97,7 @@ public final class FolderPopupSizeFlow {
         withTimer(WidgetPanelKit.capture(R.id.home_screen));
         open(0);
         int quietWidth = popupWidth();
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(1);
         awaitNotice();
         assertEquals("a folder with a notification bubble is as wide as one without (px)", quietWidth, popupWidth(), 1f);
@@ -155,7 +148,7 @@ public final class FolderPopupSizeFlow {
                         assertEquals("the released root stays empty", 0, ((android.view.ViewGroup) view).getChildCount());
                     }
                 });
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** Renamed apps (a very long name) must not widen the pop-up either: the names are cut. */
@@ -168,7 +161,7 @@ public final class FolderPopupSizeFlow {
         launch();
         open(0);
         int shortWidth = popupWidth();
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(1);
         assertEquals("a long name does not widen the pop-up (px)", shortWidth, popupWidth(), 1f);
     }

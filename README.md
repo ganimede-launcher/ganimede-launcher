@@ -121,8 +121,11 @@ The core unit tests (`coreTest`) run before every build. APKs are written to the
 ### Testing
 
 - **Core tests**: `./gradlew coreTest` runs the fast, deterministic unit tests for all non-UI logic.
-- **End-to-end tests**: `e2e/run.sh <device-serial>` runs the UI flow suite against an emulator; set `ONLY=<section>`
-  to run a single section. The full suite runs in CI, sharded across parallel emulators.
+- **Instrumented tests**: `tools/instrument.sh <device-serial>` runs the Espresso flows in `src/androidTest` under
+  Android Test Orchestrator (build them first with `./gradlew -Pe2e assembleDebug assembleDebugAndroidTest
+  :fixture:assembleDebug :suggestions:assembleDebug :suggestions:assembleForeign`); add `-e class <name>` for one class.
+- **End-to-end tests**: `e2e/run.sh <device-serial>` runs the shell sections against an emulator; set `ONLY=<section>`
+  to run a single section. Both suites run in CI (`.github/workflows/e2e.yml`), sharded across parallel emulators.
 
 ## Bundled assets
 

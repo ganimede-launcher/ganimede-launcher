@@ -1,7 +1,6 @@
 package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -34,7 +33,7 @@ import java.util.List;
  * "Nove", 2 columns and 9 apps of the emulator; layout values untouched. Stored values: "folder_label" (Specifica 7: a percent
  * of today's name size as "App name size (%)", 60-150 by 5, 100 untouched, 0 = nessuno) and
  * "folder_rows" (0 = today's 50 % cap) in the prefs, "label" and "rows" in a folder's JSON, as "folder_cols"/"cols".
- * New ids for the dev: folder_label_control, folder_rows_control (the two sliders, as folder_icon_control), ask_neutral
+ * New ids for the dev: folder_label_control, folder_rows_control (the two sliders), ask_neutral
  * (Ask's neutral button, "Use the defaults").
  */
 @RunWith(AndroidJUnit4.class)
@@ -45,8 +44,8 @@ public final class FolderLabelRowsFlow {
     private ActivityScenario<Activity> home, settings;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         Notifications.noClock();
     }
 
@@ -71,12 +70,6 @@ public final class FolderLabelRowsFlow {
         View popup = WidgetPanelKit.capture(R.id.folder_popup);
         ViewConditionIdlingResource.await("folder opened with its " + entries + " entries laid out", popup,
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && FolderLookFlow.entriesLaidOut(v, entries));
-    }
-
-    private static void closePopup() {
-        View popup = WidgetPanelKit.capture(R.id.folder_popup);
-        pressBack();
-        ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow());
     }
 
     private static Rect card() { return WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.folder_card)); }
@@ -121,10 +114,10 @@ public final class FolderLabelRowsFlow {
         assertEquals("the card is centred (px)", bars[2] / 2f, two.exactCenterX(), 1f);
         for (View entry : entries())
             assertEquals("each of the 2 apps takes one of the 4 cells inside the 14 dp paddings (px)", (wide - 2 * pad) / 4f, entry.getWidth(), 2f);
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(2, 5);
         assertEquals("5 apps at 4 columns, two rows: 80 % of the screen as today (px)", wide, card().width(), 1f);
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** Platform P0 (Bricks.TARGET): a grid cell without its name, 20 dp icon, is still a 48 dp touch target in height. */
@@ -135,12 +128,12 @@ public final class FolderLabelRowsFlow {
         for (View entry : entries())
             assertTrue("Due, 4 columns, no names, 20 dp icons: a cell is at least 48 dp tall, got " + entry.getHeight() + " px",
                     entry.getHeight() >= 48 * dp - 1);
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(1, 9);
         for (View entry : entries())
             assertTrue("Nove, 2 columns, no names, 20 dp icons: a cell is at least 48 dp tall, got " + entry.getHeight() + " px",
                     entry.getHeight() >= 48 * dp - 1);
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /**
@@ -158,7 +151,7 @@ public final class FolderLabelRowsFlow {
         Rect card = card();
         int fixed = card.height() - WidgetPanelKit.capture(R.id.folder_scroll).getHeight(), row = entries().get(0).getHeight();
         int fit = (card.bottom - (bars[0] + Math.round(24 * dp)) - fixed) / row;
-        closePopup();
+        WidgetPanelKit.closePopup();
         assertTrue("fixture: more than one row fits, got " + fit, fit > 1);
         settings = FolderFaderKit.openGlobal(); // issue 201: the Righe tile of the folders' sheet, + until it stops
         FolderFaderKit.pick(R.id.folder_fader_rows);
@@ -182,10 +175,10 @@ public final class FolderLabelRowsFlow {
         int window = WidgetPanelKit.capture(R.id.home_screen).getRootView().getHeight(), usable = bars[1] - bars[0];
         open(0, 2);
         int due = card().bottom;
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(1, 9);
         int nove = card().bottom;
-        closePopup();
+        WidgetPanelKit.closePopup();
         assertEquals("Due and Nove, different heights, share the bottom edge (px)", due, nove, 1f);
         assertEquals("the line is 0.75 x usable + 0.1 x window below the status bar (px)", bars[0] + 0.75f * usable + 0.1f * window, due, 2f);
     }
@@ -196,10 +189,10 @@ public final class FolderLabelRowsFlow {
         launch();
         open(1, 9);
         assertNoNames("Nove, 2 columns");
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(0, 2);
         assertNoNames("Due, 4 columns");
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /**
@@ -215,11 +208,11 @@ public final class FolderLabelRowsFlow {
         open(1, 9);
         assertEquals("untouched Nove: today's size, 19 sp x 120 % (px)", TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22.8f, metrics),
                 firstLabelSize(), 0.5f);
-        closePopup();
+        WidgetPanelKit.closePopup();
         open(0, 2);
         assertEquals("Due at 80 %: 22.8 sp x 80 % (px)", TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 18.24f, metrics),
                 firstLabelSize(), 0.5f);
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     private static float firstLabelSize() { return ((TextView) entries().get(0).findViewById(R.id.entry_label)).getTextSize(); }
@@ -235,7 +228,7 @@ public final class FolderLabelRowsFlow {
         for (View entry : entries())
             assertEquals("Nove, 2 columns: a cell's name is never hyphenated", android.text.Layout.HYPHENATION_FREQUENCY_NONE,
                     ((TextView) entry.findViewById(R.id.entry_label)).getHyphenationFrequency());
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** Specifica 2 and 3: 2 rows show 2 rows of apps and scroll; 4 rows grow the card upward, its bottom edge where it was. */
@@ -247,7 +240,7 @@ public final class FolderLabelRowsFlow {
         assertTrue("2 rows of Nove's 5: the apps scroll", scroll.canScrollVertically(1));
         assertEquals("the list is as tall as 2 rows of apps (px)", firstRows(2), scroll.getHeight(), 2f);
         Rect two = card();
-        closePopup();
+        WidgetPanelKit.closePopup();
         ganimede.prefs().edit().putInt("folder_rows", 4).commit();
         launch();
         open(1, 9);
@@ -256,7 +249,7 @@ public final class FolderLabelRowsFlow {
         Rect four = card();
         assertEquals("4 rows: the bottom edge did not move (px)", two.bottom, four.bottom, 1f);
         assertTrue("4 rows: the card grew upward", four.top < two.top);
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** Specifica 6: with nessuno only the names go; the message bubble stays under the icon. */
@@ -270,6 +263,6 @@ public final class FolderLabelRowsFlow {
         open(0, 3);
         FolderPopupSizeFlow.awaitNotice();
         assertNoNames("Una, 1 column");
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 }

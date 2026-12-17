@@ -44,12 +44,6 @@ public class GesturesTest {
         yes(!Gestures.startsDrag(30, 30, 16), "as far across as along is not enough");
     }
 
-    public static void testAlphabetGesturesStartAtEitherPhysicalEdge() {
-        yes(Gestures.atEitherEdge(29, 1080, 58), "left edge");
-        yes(Gestures.atEitherEdge(1051, 1080, 58), "right edge");
-        yes(!Gestures.atEitherEdge(540, 1080, 58), "middle of the screen");
-    }
-
     // Opposite-edge arguments are x px, screen width px, density, then whether the alphabet is on the left. 58 dp = 174 px.
     public static void testBothAlphabetZonesAre58Dp() {
         yes(Gestures.inOppositeEdgeGap(60, SCREEN, DENSITY, false), "right-handed: x 20 dp is inside the left zone");

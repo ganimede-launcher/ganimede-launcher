@@ -16,7 +16,6 @@ import android.app.Dialog;
 import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
@@ -887,10 +886,7 @@ final class Folders {
         box.setId(R.id.folder_card);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(PAD_DP), ui.dp(TOP_DP), ui.dp(PAD_DP), ui.dp(BOTTOM_DP));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(look.color());
-        background.setCornerRadius(ui.dp(22));
-        box.setBackground(background);
+        box.setBackground(ui.round(look.color(), 22));
         int homeText = ui.fg;
         int homeAccent = ui.accent;
         try {

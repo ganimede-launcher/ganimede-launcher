@@ -27,6 +27,25 @@ public final class WebSuggestTest {
         eq("DuckDuckGo", WebSuggest.source("Yahoo"), "an unknown engine name: DuckDuckGo's");
     }
 
+    // Issue 278, point 5 (user 17/12). API asked of the dev: WebSuggest.asksAgain(on, was, picked), whether picking an engine
+    // in Settings reopens the Suggestions consent: only with the switch on and when the text would go to another service.
+
+    public static void testAnEngineSendingElsewhereAsksTheConsentAgain() {
+        yes(WebSuggest.asksAgain(true, "DuckDuckGo", "Google"), "consent given for DuckDuckGo, Google picked: what is typed would go to Google unasked");
+        yes(WebSuggest.asksAgain(true, "Perplexity", "Bing"), "Perplexity sends to DuckDuckGo, Bing to Bing: another service");
+        yes(WebSuggest.asksAgain(true, null, "Kagi"), "no engine saved yet is DuckDuckGo: Kagi is another service");
+    }
+
+    public static void testAnEngineSendingToTheSameServiceAsksNothing() {
+        yes(!WebSuggest.asksAgain(true, "DuckDuckGo", "Perplexity"), "Perplexity's suggestions come from DuckDuckGo: no dialog");
+        yes(!WebSuggest.asksAgain(true, "Google", "Google"), "the same engine tapped again: no dialog");
+        yes(!WebSuggest.asksAgain(true, null, "DuckDuckGo"), "no engine saved yet is DuckDuckGo: picking it asks nothing");
+    }
+
+    public static void testWithSuggestionsOffAnEngineAsksNothing() {
+        yes(!WebSuggest.asksAgain(false, "DuckDuckGo", "Google"), "the switch off: nothing is sent, the switch's own dialog asks when it is turned on");
+    }
+
     public static void testNothingIsAskedWithTheSwitchOff() {
         yes(!WebSuggest.asks(false, "meteo"), "switch off: the text never leaves");
     }

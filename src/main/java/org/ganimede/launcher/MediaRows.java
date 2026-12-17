@@ -353,7 +353,7 @@ final class MediaRows {
 
     /**
      * The music apps' row as both surfaces hold it under the player (252 D6): sideways scrolling, so once its 48 dp targets
-     * are wider than the piece ({@link MediaLayout.Geometry#musicScrolls}) no app is lost.
+     * are wider than the piece ({@link MediaLayout.Geometry#music}) no app is lost.
      */
     static HorizontalScrollView scrolling(LinearLayout music) {
         HorizontalScrollView s = new HorizontalScrollView(music.getContext());

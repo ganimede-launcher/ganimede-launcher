@@ -102,11 +102,6 @@ public class WidgetPagesTest {
         eq("2|3,4", WidgetPages.serialize(pages), "removed from a non-empty page");
         pages = WidgetPages.remove(pages, "2");
         eq("3,4", WidgetPages.serialize(pages), "the empty page disappears");
-        pages = WidgetPages.moveToNewPage(pages, "3");
-        eq("4|3", WidgetPages.serialize(pages), "the widget moves to a new page after its old page");
-        pages = WidgetPages.moveToNewPage(WidgetPages.parse("1|2,3"), "1");
-        eq(2, pages.size(), "moving the only widget removes its old empty page");
-        eq(false, pages.stream().anyMatch(List::isEmpty), "no empty page is left behind");
     }
 
     public static void testAddKeepsANaturalHeightWidgetOnTheRequestedPageWhenItFits() {
@@ -296,5 +291,42 @@ public class WidgetPagesTest {
                 "from the panel into a folder: out of its page, first in the folder, with its 100 dp");
         eq(java.util.Optional.of(new WidgetPages.Moved("1", "9")), WidgetPages.moved("1|9", "", "9"), "the page it leaves empty goes, as with a removal");
         eq(java.util.Optional.of(new WidgetPages.Moved("", "9")), WidgetPages.moved("9", "", "9"), "the panel's last widget: an empty stack");
+    }
+
+    // moveTo(pages, shown, id, page, dropY, naturalHeights, capacity): dropped on the shown page `page` at dropY dp (issue 307).
+
+    private static String dropped(String stored, String id, int page, int dropY, int capacity) {
+        List<List<WidgetPages.Widget>> pages = WidgetPages.parse(stored);
+        return WidgetPages.serialize(WidgetPages.moveTo(pages, WidgetPages.spill(pages, HUNDRED, capacity), id, page, dropY, HUNDRED, capacity));
+    }
+
+    public static void testAWidgetDroppedOnAnyPageStaysThereWhereItFits() {
+        eq("1,3|2", dropped("1|2|3", "3", 0, 300, 400), "third page to the first, below its widget; the emptied page goes");
+        eq("2|3,1", dropped("1|2|3", "1", 2, 300, 400), "first page to the third");
+        eq("2|1:150,3", dropped("1:150|2|3", "1", 2, 10, 400), "above the other widget, with its height");
+        eq("3|1,4,2", dropped("4,3|1,2", "4", 1, 90, 400), "between two widgets");
+        eq("1,3|2", dropped("1|2|3", "3", 0, 300, 200), "an exact fit is a fit");
+    }
+
+    public static void testAWidgetDroppedOnAFullPageGetsAPageBesideIt() {
+        eq("1,2|9|3", dropped("1,2|3|9", "9", 0, 0, 250), "from the right: right after the full page");
+        eq("3|9|1,2", dropped("9|3|1,2", "9", 2, 0, 250), "from the left: right before it");
+    }
+
+    public static void testAWidgetDroppedOnAPageThatIsOnlyShownGoesAmongItsWidgets() {
+        eq("1,2|3,9", dropped("1,2,3|9", "9", 1, 300, 250), "3 has no room beside 1 and 2: its shown page takes 9, and is a page from now on");
+        eq("1,2|9,3", dropped("1,2,3|9", "9", 1, 0, 250), "before 3, not back beside 1 and 2");
+        eq("2|1,3", dropped("1,2,3", "1", 1, 0, 250), "between two shown parts of one saved page");
+        eq("2|1|3", dropped("1,2,3", "1", 2, 300, 150), "no room there: a page of its own beside it, from the left");
+        eq("1|3|2", dropped("1,2,3", "3", 0, 300, 150), "and from the right");
+        eq("1,9,2|3", dropped("1,2|3|9", "9", 0, 60, 300), "a page with room");
+    }
+
+    public static void testADropOnItsOwnPageReordersAndAnImpossibleOneChangesNothing() {
+        eq("2,1|3", dropped("1,2|3", "1", 0, 300, 250), "its own page: the same rule as a reorder");
+        eq("1|2", dropped("1|2", "7", 0, 0, 250), "an unknown widget");
+        eq("1|2", dropped("1|2", "1", 5, 0, 250), "no such page");
+        List<List<WidgetPages.Widget>> older = WidgetPages.parse("1|3"), now = WidgetPages.parse("1|2");
+        eq("1|2", WidgetPages.serialize(WidgetPages.moveTo(now, older, "1", 1, 0, HUNDRED, 250)), "the page drawn is gone meanwhile");
     }
 }

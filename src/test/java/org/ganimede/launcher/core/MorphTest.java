@@ -350,4 +350,66 @@ public class MorphTest {
         yes(Morph.READ_HOLD_MS > 0 && Morph.READ_HOLD_MS <= 1000,
                 "the first frame waits for the reads (more than 0 ms) and never more than 1000 ms, got " + Morph.READ_HOLD_MS);
     }
+
+    /**
+     * Issue 267, defect 1: back from Settings the Home fades in with the curve of Android's crossfade under it: the Home key or
+     * gesture opens the Home over them (decelerate_cubic), Back closes them over it (accelerate_cubic). Android delivers the
+     * HOME intent (onNewIntent) before onRestart, so the choice can not hang on the veil laid at onRestart: the HOME intent is
+     * remembered from the moment Settings cover the Home (onStop) to its next fade-in. Expected API: Morph.Crossfade, one per
+     * Home: covered() at onStop, homeIntent() at a HOME onNewIntent, opens() at reveal (true: decelerate_cubic).
+     */
+    public static void testTheHomeKeyFromSettingsFadesInWithTheOpenCurve() {
+        Morph.Crossfade c = new Morph.Crossfade();
+        c.covered(); // Settings open over the Home
+        c.homeIntent(); // the Home key: onNewIntent, then onRestart lays the veil
+        eq(true, c.opens(), "the Home key from Settings: Android's open crossfade, decelerate_cubic");
+    }
+
+    public static void testBackFromSettingsFadesInWithTheCloseCurve() {
+        Morph.Crossfade c = new Morph.Crossfade();
+        c.covered();
+        eq(false, c.opens(), "Back from Settings, no HOME intent: Android's close crossfade, accelerate_cubic");
+    }
+
+    public static void testAHomeKeyBeforeSettingsOpenedIsForgotten() {
+        Morph.Crossfade c = new Morph.Crossfade();
+        c.homeIntent(); // the Home key on the Home itself
+        c.covered(); // then Settings open over it
+        eq(false, c.opens(), "Back from Settings after a Home key pressed on the Home before them: the close curve");
+    }
+
+    /**
+     * Issue 267, points 3 and 4 (lot 270-267, defect 8): the veiled Home is shown at the latest REVEAL_LATEST_MS after its veil,
+     * whatever Android does. A new process back under Settings is held (firstFrame, up to READ_HOLD_MS) and veiled at once: a
+     * safety counted from the veil fades the content in while its first frame is still held, so the fade is over, unseen, by
+     * the time that frame is drawn. The wait counts from the frame let through instead (point 3). A second veil before the
+     * first one's safety ran puts the time off: the earlier safety no longer counts (point 4, today's handler.postDelayed with
+     * no removeCallbacks in veil()). Expected API: Morph.Veil, one per Home, times in ms (SystemClock.uptimeMillis): held() at
+     * holdFirstFrame, veiled(now) at veil() when the Home is hidden, drawn(now) when the held frame is let through, due(now)
+     * when a safety posted REVEAL_LATEST_MS after veiled or drawn runs (true: reveal now).
+     */
+    public static void testTheVeiledHomeShowsAtTheLatestHalfASecondAfterItsVeil() {
+        Morph.Veil v = new Morph.Veil();
+        v.veiled(1000);
+        eq(false, v.due(1499), "499 ms after the veil: Android may still show the window, the content waits");
+        eq(true, v.due(1500), "500 ms after the veil: shown, never left hidden");
+    }
+
+    public static void testAHeldFirstFrameCountsTheLatestWaitFromTheFrame() {
+        Morph.Veil v = new Morph.Veil();
+        v.held(); // a new process: the first frame waits for the reads
+        v.veiled(0); // under Settings: veiled in onCreate
+        eq(false, v.due(500), "500 ms after the veil, the first frame still held: a fade now would end before the frame is drawn");
+        v.drawn(900);
+        eq(false, v.due(1399), "499 ms after the held frame was let through: still waiting for Android to show it");
+        eq(true, v.due(1400), "500 ms after the held frame: shown");
+    }
+
+    public static void testASecondVeilPutsOffTheFirstOnesLatestWait() {
+        Morph.Veil v = new Morph.Veil();
+        v.veiled(0);
+        v.veiled(300); // veiled again before the first safety ran
+        eq(false, v.due(500), "the first veil's safety, 200 ms after the second veil: no longer counts");
+        eq(true, v.due(800), "500 ms after the second veil: shown");
+    }
 }

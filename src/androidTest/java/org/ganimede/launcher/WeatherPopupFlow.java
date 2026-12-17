@@ -82,6 +82,26 @@ public final class WeatherPopupFlow {
                 .put("forecasts", forecasts).put("hourly", hourly).toString();
     }
 
+    /** Issue 299: Breezy sends every hour it has, all fields: sixteen days (Open-Meteo) are about 75 000 characters. */
+    private static String sixteenDays(String place) throws Exception {
+        JSONObject all = new JSONObject(payload(System.currentTimeMillis() / HOUR * HOUR, 16 * 24, WEEK)).put("location", place);
+        JSONArray hourly = all.getJSONArray("hourly");
+        for (int i = 0; i < hourly.length(); i++)
+            hourly.getJSONObject(i).put("humidity", 78).put("windSpeed", 12.3).put("windDirection", 210).put("uvIndex", 1.5)
+                    .put("dewPoint", 278).put("pressure", 1013.2).put("cloudCover", 70);
+        return all.toString();
+    }
+
+    @Test public void aLongForecastOfAnotherCityReplacesTheOldOne() throws Exception {
+        assertTrue(ganimede.seed().commit());
+        broadcast(payload());
+        ganimede.awaitPref(Backup.WEATHER, "the weather from Zz Prova", v -> v != null && v.toString().contains("Zz Prova"));
+        String longer = sixteenDays("Zz Nuova");
+        assertTrue("fixture: longer than the old limit, " + longer.length(), longer.length() > 64 * 1024);
+        broadcast(longer);
+        ganimede.awaitPref(Backup.WEATHER, "the weather from Zz Nuova", v -> v != null && v.toString().contains("Zz Nuova"));
+    }
+
     private static String payload() throws Exception {
         return payload(System.currentTimeMillis() / HOUR * HOUR, 15, WEEK);
     }

@@ -68,8 +68,8 @@ public final class FolderCustomizeFaderFlow {
     private ActivityScenario<Activity> home, settings;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         widgets.close();
     }
 

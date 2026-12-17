@@ -55,9 +55,6 @@ public final class Bricks {
         return Math.round((float) Math.max(0, wide) * screenH / screenW);
     }
 
-    /** The width (px) of a miniature {@code height} px tall in the {@code screenW} by {@code screenH} phone's shape. */
-    public static int previewWidth(int height, int screenW, int screenH) { return Math.round((float) height * screenW / screenH); }
-
     /** A preview mark follows its Home part after the miniature's scale; all four dimensions round to pixels. */
     public static int[] previewMark(float left, float top, float width, float height, float scale) {
         return new int[]{Math.round(left * scale), Math.round(top * scale), Math.round(width * scale), Math.round(height * scale)};

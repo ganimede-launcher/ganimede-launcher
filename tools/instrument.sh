@@ -5,6 +5,8 @@
 # No Gradle on the device's machine, as in CI. Example: tools/instrument.sh emulator-5554 -e class org.ganimede.launcher.FabIconFlow
 # am instrument exits 0 on a failed test too: the exit status here is the result line's.
 # REPEAT=n runs them n times in a row and stops at the first failure (proof of determinism: same device, no retries).
+# Each test's start and end (the runner's TestRunner lines, epoch times) go to e2e/out/instrumented/testrunner.log: CI's
+# result job sums them into the per-test and per-class times.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 S=$1; shift
@@ -48,6 +50,7 @@ A shell pm clear org.ganimede.launcher >/dev/null # the first test is clean too;
 scales=$(for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings get global $k | tr -d '\r'; done | xargs)
 restore() {
   local k v; set -- $scales
+  [ -z "${logcat:-}" ] || kill "$logcat" 2>/dev/null || true
   [ -z "${foreign:-}" ] || rm -rf "$foreign"
   A uninstall org.ganimede.suggestions >/dev/null 2>&1 || true
   [ ! -f "$FIXTURE_APK" ] || A uninstall org.ganimede.fixture >/dev/null 2>&1 || true
@@ -70,6 +73,9 @@ A push "$suggestions/debug/suggestions-debug.apk" /data/local/tmp/ganimede-sugge
 A push "$foreign/foreign.apk" /data/local/tmp/ganimede-suggestions-foreign.apk >/dev/null
 rm -rf "$foreign"
 for k in window_animation_scale transition_animation_scale animator_duration_scale; do A shell settings put global $k 0; done
+mkdir -p e2e/out/instrumented
+A logcat -c # streamed for the whole run, from here: the ring buffer would lose the first tests, an older run would add its own
+adb -s "$S" logcat -v epoch -s TestRunner:I > e2e/out/instrumented/testrunner.log 2>/dev/null & logcat=$!
 # a class filter leaves the shards without its tests at OK (0 tests); the whole suite must give every shard some
 # the same "OK (N tests)" format is summed by e2e/instrumented-total.sh (the CI total): change both together
 ok='^OK \([1-9][0-9]* tests?\)'; case " $* " in *" -e class "*) ok='^OK \([0-9]+ tests?\)' ;; esac

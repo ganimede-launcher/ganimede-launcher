@@ -141,23 +141,6 @@ public final class WidgetPages {
         return out;
     }
 
-    /** Moves a widget, with its chosen height, into a new page immediately after its current page. */
-    public static List<List<Widget>> moveToNewPage(List<List<Widget>> pages, String id) {
-        List<List<Widget>> out = copy(pages);
-        if (id == null) return out;
-        for (int page = 0; page < out.size(); page++) {
-            List<Widget> widgets = out.get(page);
-            for (int at = 0; at < widgets.size(); at++) if (widgets.get(at).id.equals(id)) {
-                Widget moved = widgets.remove(at);
-                int destination = page + 1;
-                if (widgets.isEmpty()) { out.remove(page); destination--; }
-                out.add(destination, new ArrayList<>(List.of(moved)));
-                return out;
-            }
-        }
-        return out;
-    }
-
     /** Gives a widget the height chosen with its handle; 0 returns it to its natural height. */
     public static List<List<Widget>> resize(List<List<Widget>> pages, String id, int height) {
         List<List<Widget>> out = copy(pages);

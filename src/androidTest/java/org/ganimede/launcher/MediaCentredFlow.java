@@ -44,8 +44,8 @@ public final class MediaCentredFlow {
     private MediaKit media;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (media != null) media.close();
     }
 

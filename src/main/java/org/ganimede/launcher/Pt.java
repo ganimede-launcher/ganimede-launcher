@@ -254,7 +254,6 @@ final class Pt {
         pt("This phone has no flashlight", "Este telefone não tem lanterna");
         pt("Off", "Desativado");
         pt("Show the Ganimede button", "Mostrar o botão Ganimede");
-        pt("A customisable button", "Um botão personalizável");
         pt("Gestures", "Gestos");
         pt("With double or triple tap on, a single tap responds with a slight delay.",
                 "Com o toque duplo ou triplo ativado, o toque simples responde com um pequeno atraso.");
@@ -320,7 +319,6 @@ final class Pt {
         pt("Icon size", "Tamanho dos ícones");
         pt("Default size", "Tamanho padrão");
         pt("Reset to default size?", "Voltar ao tamanho padrão?");
-        pt("Arrange pages", "Organizar páginas");
         pt("App name size (%)", "Tamanho dos nomes dos apps (%)");
         pt("Original", "Original");
         pt("Squircle", "Squircle");
@@ -490,7 +488,6 @@ final class Pt {
         pt("Red", "Vermelho");
         pt("White", "Branco");
         pt("Light grey", "Cinza-claro");
-        pt("Black", "Preto");
         pt("AMOLED black", "Preto AMOLED");
         pt("Dark blue", "Azul-escuro");
         pt("Widget panel", "Painel de widgets");
@@ -516,7 +513,6 @@ final class Pt {
         pt("Show battery percentage", "Mostrar a porcentagem da bateria");
         pt("Show alphabet", "Mostrar o alfabeto");
         pt("Tap a letter to jump to apps", "Toque em uma letra para ir aos apps");
-        pt("The launcher's customisable button", "O botão personalizável do launcher");
         pt("Allow home screen rotation", "Permitir a rotação da tela inicial");
         pt("Darken wallpaper behind the app list", "Escurecer o plano de fundo atrás da lista de apps");
         pt("Darken Home wallpaper", "Escurecer o plano de fundo da tela inicial");
@@ -558,7 +554,6 @@ final class Pt {
         pt("All calendars shown", "Todas");
         pt("Calendars to show", "Agendas exibidas");
         pt("No calendars on this phone", "Nenhuma agenda neste telefone");
-        pt("Music", "Música");
         pt("Media player on the home screen", "Player de mídia na tela inicial");
         pt("Needed for the media player", "Necessário para o player de mídia");
         pt("Needs notification access", "Requer acesso às notificações");

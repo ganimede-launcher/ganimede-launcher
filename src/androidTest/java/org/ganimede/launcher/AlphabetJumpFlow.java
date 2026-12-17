@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static org.junit.Assert.assertNull;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -15,6 +16,7 @@ import android.view.WindowManager;
 import android.widget.ListAdapter;
 import android.widget.ListView;
 
+import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.ViewAction;
@@ -61,12 +63,25 @@ public final class AlphabetJumpFlow {
                 down[0] = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
                 assertNotNull("Espresso injected DOWN", down[0]);
             }));
-            landed(list, header, letter);
-            MediaGeometryFlow.screenshot("243-white-accent-held.png");
-            assertAtOneFifth(list, header, letter);
-            onView(withId(R.id.home_alphabet)).perform(finger("finger up from " + letter,
-                    ui -> assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down[0], at))));
-            down[0].recycle();
+            Throwable failed = null;
+            try {
+                landed(list, header, letter);
+                MediaGeometryFlow.screenshot("243-white-accent-held.png");
+                assertAtOneFifth(list, header, letter);
+            } catch (Throwable t) {
+                failed = t;
+                throw t;
+            } finally { // a failed check above must not leave the finger down (issue 246), nor be hidden by the lift's own error
+                try {
+                    onView(withId(R.id.home_alphabet)).perform(finger("finger up from " + letter,
+                            ui -> assertTrue("Espresso injected UP", MotionEvents.sendUp(ui, down[0], at))));
+                } catch (Throwable up) {
+                    if (failed == null) throw up;
+                    failed.addSuppressed(up);
+                } finally {
+                    down[0].recycle();
+                }
+            }
         }
     }
 
@@ -122,6 +137,42 @@ public final class AlphabetJumpFlow {
                 assertEquals("first frame of the list after the tap on " + letter + " on the Home: its first row, expected the"
                         + " one it settles on at the letter, not the top of the list",
                         settled[0], (int) drawn.first("the A-Z list shown", p -> p >= 0));
+            }
+        }
+    }
+
+    /** Issue 300: over the open list a tap on a letter is the letter's, also where the hidden Home has its clock or its line. */
+    @Test
+    public void aLetterOverTheHiddenClockJumpsAndOpensNothing() {
+        PlaceholderKit.place(ganimede.seed(), "clock", 1000, 400).commit(); // past the end edge: drawn at its limit, halfway down the letters
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            WidgetPanelKit.awaitHomeFocus();
+            AlphabetView alphabet = (AlphabetView) WidgetPanelKit.capture(R.id.home_alphabet);
+            ViewConditionIdlingResource.await("the Home's alphabet shows its letters", alphabet, v -> v.isShown() && ((AlphabetView) v).count() > 2);
+            int[] covered = {-1};
+            onView(withId(R.id.home_alphabet)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                for (int k = 0; k < alphabet.count() - 1 && covered[0] < 0; k++) {
+                    float[] at = letterPoint(alphabet, k + 1);
+                    if (((MagnetFrame) alphabet.passTo).passes(at[0], at[1])) covered[0] = k;
+                }
+            });
+            assertTrue("fixture: a part of the Home lies on a letter", covered[0] >= 0);
+            ListView list = openList();
+            int header = sections(list).get(covered[0]);
+            String letter = (String) list.getAdapter().getItem(header);
+            home.onActivity(a -> list.setSelection(list.getCount() - 1));
+            ViewConditionIdlingResource.await("the list is at its end, " + letter + " out of sight", list,
+                    v -> !v.isLayoutRequested() && atEnd(list) && list.getFirstVisiblePosition() > header + 1);
+            CalendarHomeFlow.Opened opened = new CalendarHomeFlow.Opened(i -> true);
+            InstrumentationRegistry.getInstrumentation().addMonitor(opened);
+            try {
+                float[] at = letterPoint(alphabet, covered[0] + 1);
+                onView(withId(R.id.home_alphabet)).perform(WidgetPanelKit.clickAt(at[0], at[1]));
+                assertNull("the tap on " + letter + " opened " + opened.intent, opened.intent);
+                landed(list, header, letter);
+            } finally {
+                InstrumentationRegistry.getInstrumentation().removeMonitor(opened);
             }
         }
     }

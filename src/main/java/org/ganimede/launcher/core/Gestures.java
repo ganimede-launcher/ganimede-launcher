@@ -71,11 +71,6 @@ public final class Gestures {
         return Math.min(3, taps) - 1;
     }
 
-    /** Whether x is inside the same reach from either physical side of the screen. */
-    public static boolean atEitherEdge(float x, float width, float reach) {
-        return Math.min(x, width - x) <= reach;
-    }
-
     /**
      * A left swipe on Home opens the widget panel: clearly horizontal (1.5x its vertical travel) and either 48 dp long
      * or 16 dp at 300 dp/s. Travel and speed in dp, negative = left; the app list and alphabet column keep their own,

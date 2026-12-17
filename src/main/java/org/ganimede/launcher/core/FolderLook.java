@@ -168,15 +168,6 @@ public record FolderLook(int color, int columns, int text) {
         return own == null ? 0 : Math.max(0, own);
     }
 
-    /**
-     * A folder's "Rows" last step (issue 212): the rows its {@code apps} fill in {@code columns}, at most the {@code screenMax}
-     * that fit the screen (maxRows), at least 1.
-     */
-    public static int rowsLimit(int apps, int columns, int screenMax) {
-        int cols = Math.max(1, columns);
-        return Math.max(1, Math.min(screenMax, (apps + cols - 1) / cols));
-    }
-
     /** Saved rows {@code own} after a step that moved {@code limit}: lowered to it, never raised; null (inherits) and 0 (Auto) stay. */
     public static Integer clampRows(Integer own, int limit) {
         if (own == null || own == 0) return own;

@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.hamcrest.Matchers.allOf;
@@ -28,6 +29,7 @@ import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.lifecycle.Lifecycle;
 
 import org.ganimede.launcher.core.Gestures;
 
@@ -38,6 +40,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -66,6 +69,43 @@ public final class MediaPagesFlow {
         if (home != null) home.close();
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> sessions.forEach(MediaSession::release));
         Notifications.listenerOff();
+    }
+
+    /** Issue 291 E2: pages is the controller list on which MediaRows registers its watch callback. */
+    @Test public void aHiddenHomeStopsWatchingTheSessions() {
+        assertTrue(ganimede.seed().putBoolean("media_player", true).commit());
+        homeWithTwoApps();
+        onView(withId(R.id.home_media_row)).check(matches(isDisplayed()));
+        MediaRows[] rows = new MediaRows[1];
+        home.onActivity(activity -> {
+            rows[0] = homeMedia(activity);
+            assertEquals("the visible Home retains both watched session pages", 2, rows[0].pages());
+        });
+
+        home.moveToState(Lifecycle.State.CREATED); // Real onPause/onStop, with the Home window hidden.
+        home.onActivity(activity -> {
+            assertEquals("a hidden Home must release its watched session pages", 0, rows[0].pages());
+            rows[0].updateMedia(); // A refreshLive arriving after onPause, while both real sessions are still active.
+            assertEquals("a refresh after pause must not retain or start watching any session page", 0, rows[0].pages());
+        });
+
+        home.moveToState(Lifecycle.State.RESUMED);
+        onView(withId(R.id.home_media_row)).check(matches(isDisplayed()));
+        home.onActivity(activity -> assertEquals("back on Home the same sessions must be watched again", 2, rows[0].pages()));
+    }
+
+    /** Observe the real Home's MediaRows without depending on its minified private field name. */
+    private static MediaRows homeMedia(Activity activity) {
+        try {
+            for (Field field : activity.getClass().getDeclaredFields()) {
+                if (field.getType() != MediaRows.class) continue;
+                field.setAccessible(true);
+                return (MediaRows) field.get(activity);
+            }
+        } catch (IllegalAccessException e) {
+            throw new AssertionError("cannot observe the Home's watched pages", e);
+        }
+        throw new AssertionError("the real Home has no MediaRows");
     }
 
     /** Rule 25: the user's Home of issue 223 (player at 12 sp, at x 4 dp); spec 1 and 10: the swipe never opens the widget panel. */

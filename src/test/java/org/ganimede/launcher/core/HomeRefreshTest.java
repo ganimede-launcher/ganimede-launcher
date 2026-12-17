@@ -112,4 +112,66 @@ public class HomeRefreshTest {
         eq(HomeRefresh.Resume.REBUILD, HomeRefresh.resume(true, true, true, moved), "a setting written and an app opened: refreshAll");
         eq(0, asked[0], "no app opened, or a rebuild anyway: the suggestions are not worked out");
     }
+
+    // ---- Issue 277. API asked of the dev: HomeRefresh.timeMoved(action) and the class HomeRefresh.Pending (below).
+
+    /**
+     * B3: the clock's receiver (MainActivity.tick) heard the minute move, the time set or the zone changed: the next-event rows
+     * are read again with the clock (Outlook.updateEvent), as at a return to Home, while the Home stays on screen.
+     */
+    public static void testATimeBroadcastRedrawsTheNextEvent() {
+        for (String action : List.of("android.intent.action.TIME_TICK", "android.intent.action.TIME_SET", "android.intent.action.TIMEZONE_CHANGED"))
+            yes(HomeRefresh.timeMoved(action), action + ": the time moved, so an ended meeting leaves the rows and «Domani» becomes «Oggi» after midnight");
+    }
+
+    public static void testTheBatteryAloneRedrawsNoEvent() {
+        yes(!HomeRefresh.timeMoved("android.intent.action.BATTERY_CHANGED"),
+                "BATTERY_CHANGED (sticky, often): the time did not move, only the line under the clock is set again");
+    }
+
+    /**
+     * Perf 8 and 9, and the notifications' stale flag (MainActivity.notified) as one class (rule 5): a change the Home hears
+     * (apps installed or updated, a drawn app's shortcuts, notifications) is drawn at once while the Home is started, else
+     * once at its next start. Built with the work it does (refreshAll, refreshNotifications); heard(started); shown() at onStart.
+     */
+    public static void testAChangeHeardOnScreenIsDrawnAtOnce() {
+        int[] runs = {0};
+        HomeRefresh.Pending rebuild = new HomeRefresh.Pending(() -> runs[0]++);
+        rebuild.heard(true);
+        eq(1, runs[0], "an app updated while the Home is started: rebuilt at once");
+    }
+
+    public static void testChangesHeardWhileHiddenAreDrawnOnceAtTheNextStart() {
+        int[] runs = {0};
+        HomeRefresh.Pending rebuild = new HomeRefresh.Pending(() -> runs[0]++);
+        rebuild.heard(false);
+        rebuild.heard(false);
+        rebuild.heard(false);
+        eq(0, runs[0], "three apps updated while another app is in front: the hidden Home rebuilds nothing");
+        rebuild.shown();
+        eq(1, runs[0], "back on the Home: rebuilt once, with all three");
+        rebuild.shown();
+        eq(1, runs[0], "the next start with nothing new heard: not again");
+    }
+
+    public static void testAStartWithNothingHeardDrawsNothing() {
+        int[] runs = {0};
+        HomeRefresh.Pending rebuild = new HomeRefresh.Pending(() -> runs[0]++);
+        rebuild.shown();
+        eq(0, runs[0], "nothing heard while hidden: the start adds no rebuild of its own");
+    }
+
+    public static void testEachHiddenStretchIsDrawnOnceAtItsOwnStart() {
+        int[] runs = {0};
+        HomeRefresh.Pending rebuild = new HomeRefresh.Pending(() -> runs[0]++);
+        rebuild.heard(false);
+        rebuild.shown();
+        eq(1, runs[0], "an app updated behind another app: rebuilt once at the start");
+        rebuild.heard(true);
+        eq(2, runs[0], "started again: the next change is drawn at once");
+        rebuild.heard(false);
+        eq(2, runs[0], "hidden again: waits");
+        rebuild.shown();
+        eq(3, runs[0], "and is drawn at that start");
+    }
 }

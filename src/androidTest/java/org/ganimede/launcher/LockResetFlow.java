@@ -73,8 +73,8 @@ public final class LockResetFlow {
             Notifications.fixture("--ei id 181 --ez cancel true");
             Shell.run("cmd notification disallow_listener " + Notifications.LISTENER);
         }
-        if (home != null) home.close();
-        if (settings != null) settings.close();
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
         widgets.close();
         if (animatorScale != null) Shell.restoreSetting("global", "animator_duration_scale", animatorScale);
         if (accessibilityServices != null) Shell.restoreSetting("secure", "enabled_accessibility_services", accessibilityServices);

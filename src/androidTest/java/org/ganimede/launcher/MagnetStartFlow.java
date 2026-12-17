@@ -34,7 +34,7 @@ public final class MagnetStartFlow {
     private ActivityScenario<Activity> settings;
 
     @After public void close() {
-        if (settings != null) settings.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
     }
 
     @Test public void theUsersHomeStartsInTheStartArrangement() throws Exception {

@@ -456,37 +456,23 @@ public class FolderLookTest {
     }
 
     // Issue 212, Specifica approvata 1-8: the number on the Rows tile is what the pop-up draws. In a folder's sheet the rows
-    // limit is rowsLimit(apps, columns, screenMax) = max(1, min(screenMax, ceil(apps / columns))), screenMax being maxRows for
-    // the current icons, labels and columns; apps counted as appViews does. clampRows(own, limit), after a step of Columns,
+    // limit is maxRows over the card's measured rows. clampRows(own, limit), after a step of Columns,
     // Icons or Labels: a saved value over the limit comes down to it, 0 (Auto) stays 0, null (no rows of its own, it follows
     // the folders' default) stays null: nothing is saved on the folder. What the tile shows is clampRows(rows(folder, folders),
     // limit), the value Folders.value reads for the Home (review item 7: no second copy of it), 0 Auto. A step of Columns,
     // Icons or Labels lowers the rows (Knob.lowersRows), and so does ↻ "Default size", an Icons change (review item 4). The
     // settings sheet's limit is the screen only, and its sample folder has sampleApps(rows, columns, screenMax) =
     // max(7, min(rows, screenMax) x columns) empty apps (review item 6). Expected values by hand from these rules.
-    public static void testRowsLimitIsTheRowsTheAppsFill() {
-        eq(6, FolderLook.rowsLimit(12, 2, 8), "12 apps in 2 columns fill 6 rows, under the screen's 8");
-        eq(3, FolderLook.rowsLimit(12, 4, 8), "12 apps in 4 columns fill 3 rows");
-        eq(4, FolderLook.rowsLimit(7, 2, 8), "7 apps in 2 columns: 3 full rows and a 4th with one app, ceil(3.5) = 4");
-        eq(5, FolderLook.rowsLimit(12, 2, 5), "6 rows of apps on a screen with room for 5: 5");
-    }
-
-    public static void testRowsLimitKeepsOneStep() {
-        eq(1, FolderLook.rowsLimit(0, 3, 8), "a folder without apps: still 1, the + keeps a step");
-        eq(1, FolderLook.rowsLimit(12, 2, 0), "a screen not laid out (max 0): 1");
-        eq(8, FolderLook.rowsLimit(12, 0, 8), "columns 0 count as resolve's 1 column: 12 rows of apps, the screen's 8, no division by zero");
-    }
-
     public static void testRowsPlusStopsAtTheAppsRows() {
-        eq(6, FolderLook.Knob.ROWS.step(5, 1, FolderLook.rowsLimit(12, 2, 8)), "12 apps, 2 columns: 5 + 1 = 6");
-        eq(6, FolderLook.Knob.ROWS.step(6, 1, FolderLook.rowsLimit(12, 2, 8)), "12 apps, 2 columns: + stays at 6, not the screen's 8");
-        eq(4, FolderLook.Knob.ROWS.step(4, 1, FolderLook.rowsLimit(7, 2, 8)), "7 apps, 2 columns: + stays at 4");
+        eq(6, FolderLook.Knob.ROWS.step(5, 1, 6), "limit 6 (12 apps, 2 columns): 5 + 1 = 6");
+        eq(6, FolderLook.Knob.ROWS.step(6, 1, 6), "limit 6 (12 apps, 2 columns): + stays at 6, not the screen's 8");
+        eq(4, FolderLook.Knob.ROWS.step(4, 1, 4), "limit 4 (7 apps, 2 columns): + stays at 4");
     }
 
     public static void testColumnsChangeLowersRowsAndNeverRaisesThem() {
-        Integer rows = FolderLook.clampRows(6, FolderLook.rowsLimit(12, 4, 8));
+        Integer rows = FolderLook.clampRows(6, 3);
         eq(3, rows, "12 apps, Rows 6 at 2 columns, then 4 columns: 3 rows, saved lowered");
-        eq(3, FolderLook.clampRows(rows, FolderLook.rowsLimit(12, 2, 8)), "back to 2 columns: still 3, not 6 again");
+        eq(3, FolderLook.clampRows(rows, 6), "back to 2 columns: still 3, not 6 again");
         eq(2, FolderLook.clampRows(2, 3), "2 rows under a limit of 3 stay 2");
         eq(3, FolderLook.clampRows(3, 3), "on the limit: unchanged");
     }
@@ -506,7 +492,7 @@ public class FolderLookTest {
 
     public static void testRowsTileShowsWhatThePopupDraws() {
         eq(4, FolderLook.clampRows(FolderLook.rows(null, 6), 4), "inherits the folders' 6 over a limit of 4: the tile shows 4");
-        eq(4, FolderLook.clampRows(FolderLook.rows(6, 2), FolderLook.rowsLimit(7, 2, 8)),
+        eq(4, FolderLook.clampRows(FolderLook.rows(6, 2), 4),
                 "own 6, apps removed down to 7 in 2 columns (4 rows): the tile shows 4");
         eq(2, FolderLook.clampRows(FolderLook.rows(2, 6), 4), "own 2 under the limit: 2");
         eq(0, FolderLook.clampRows(FolderLook.rows(null, null), 4), "untouched: Auto");
@@ -541,7 +527,7 @@ public class FolderLookTest {
 
     public static void testSettingsRowsAreLimitedByTheScreenOnly() {
         eq(7, FolderLook.Knob.ROWS.step(6, 1, 8), "settings sheet, 2 columns, 6 rows, room for 8: + goes to 7, the sample does not stop it");
-        eq(7, FolderLook.rowsLimit(FolderLook.sampleApps(7, 2, 8), 2, 8), "and the sample then fills the 7 rows the tile says: 14 apps");
+        eq(14, FolderLook.sampleApps(7, 2, 8), "and the sample then fills the 7 rows the tile says: 14 apps in 2 columns");
     }
 
     public static void testLabelsStepByFiveWithNessunoBeforeSixty() {

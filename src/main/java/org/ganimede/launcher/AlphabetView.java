@@ -9,7 +9,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
-import android.os.Build;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -147,7 +146,7 @@ public class AlphabetView extends View {
             float y = top + step * (i + 0.5f);
             float pull = lastY < 0 ? 0 : Wave.pull(i, letters.length, lastY, top, step, height, amp);
             paint.setColor(i == picked ? accent : color);
-            paint.setTextSize(i == picked ? Wave.pickedSize(text) : text); // before the baseline below: the big letter stays centred on its row
+            paint.setTextSize(Wave.letterSize(i, picked, text)); // before the baseline below: the big letter stays centred on its row
             if (!showLetters) paint.setAlpha((int) (255 * progress)); // hidden letters fade in while touched
             c.drawText(letters[i], mirrored() ? x0 + pull : x0 - pull, y + paint.getTextSize() / 3, paint);
         }

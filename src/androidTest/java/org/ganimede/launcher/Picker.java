@@ -26,6 +26,8 @@ final class Picker {
     private static final long PICKER_MS = 10_000;
     /** How long a root tap that was taken needs to close the drawer (its slide is about 250 ms). */
     private static final long DRAWER_MS = 2_000;
+    /** Any window of the picker. */
+    private static final BySelector PICKER = By.pkg(Pattern.compile(".*documentsui"));
 
     private Picker() {}
 
@@ -33,7 +35,7 @@ final class Picker {
     static void pick(String name) {
         UiDevice device = device();
         assertTrue("the file picker did not open, the screen was:\n" + screen(),
-                device.wait(Until.hasObject(By.pkg(Pattern.compile(".*documentsui"))), PICKER_MS));
+                device.wait(Until.hasObject(PICKER), PICKER_MS));
         device.waitForIdle();
         BySelector downloads = By.text("Downloads");
         BySelector drawer = By.res(Pattern.compile(".*documentsui:id/roots_list"));
@@ -45,6 +47,10 @@ final class Picker {
         } while (!Boolean.TRUE.equals(device.wait(Until.gone(drawer), DRAWER_MS)) && SystemClock.uptimeMillis() < end);
         // a list row shows the name as text, a grid cell only in its description ("name, size, date")
         tap("the picker did not offer " + name, By.text(name), By.desc(Pattern.compile(Pattern.quote(name) + ", .*")));
+        // the app's next window (a confirmation) can take the focus while the picker's window still closes over it, and a tap
+        // then is lost (lot 270-267, defect 7; CI 50126360919): every caller goes on only once that window is gone
+        assertTrue("the file picker did not close after " + name + " was picked, the screen was:\n" + screen(),
+                device.wait(Until.gone(PICKER), PICKER_MS));
     }
 
     /**

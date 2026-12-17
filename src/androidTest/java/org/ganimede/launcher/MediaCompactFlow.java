@@ -64,8 +64,8 @@ public final class MediaCompactFlow {
     private MediaKit fixture;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (session != null) InstrumentationRegistry.getInstrumentation().runOnMainSync(session::release);
         if (fixture != null) fixture.close();
         Notifications.listenerOff();

@@ -47,7 +47,7 @@ public final class BadgeClippingFlow {
     @After public void clean() {
         Notifications.fixture("--ez cancelAll true");
         Shell.run("cmd notification disallow_listener " + QUOTA_LISTENER);
-        if (home != null) home.close();
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
     }
 
     // Home favourites: every slider size we care about (min, 32 where the user saw the clip, a middle one, max), with names and the default

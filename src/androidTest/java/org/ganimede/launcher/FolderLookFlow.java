@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.*;
-import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
@@ -55,8 +54,8 @@ public final class FolderLookFlow {
     private ActivityScenario<Activity> home, settings;
 
     @After public void closeWindows() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
     }
 
     @Test public void defaultsThenOneFolderLookThenChangedDefaults() throws Exception {
@@ -77,7 +76,7 @@ public final class FolderLookFlow {
         assertEquals(93, ganimede.prefs().getInt("folder_alpha", -1));
         assertEquals(3, ganimede.prefs().getInt("folder_cols", -1));
         leaveSettings();
-        open(0); columns(3); closePopup();
+        open(0); columns(3); WidgetPanelKit.closePopup();
 
         FolderFaderKit.customize(0);
         checked(R.id.folder_background_lavender);
@@ -88,7 +87,7 @@ public final class FolderLookFlow {
         assertLook("folder:look", "alpha", 92);
         assertLook("folder:look", "cols", 1);
         FolderFaderKit.close();
-        open(0); columns(1); background(0xEB8AB4F8); closePopup();
+        open(0); columns(1); background(0xEB8AB4F8); WidgetPanelKit.closePopup();
 
         folderSettings();
         FolderFaderKit.colour(R.id.folder_background_automatic);
@@ -98,9 +97,9 @@ public final class FolderLookFlow {
         assertEquals(100, ganimede.prefs().getInt("folder_alpha", -1));
         assertEquals(2, ganimede.prefs().getInt("folder_cols", -1));
         leaveSettings();
-        open(1); columns(2); background(0xFF000000); closePopup();
+        open(1); columns(2); background(0xFF000000); WidgetPanelKit.closePopup();
         launchHome();
-        open(1); columns(2); background(0xFF000000); closePopup();
+        open(1); columns(2); background(0xFF000000); WidgetPanelKit.closePopup();
     }
 
     @Test public void blackFolderBackground() {
@@ -114,7 +113,7 @@ public final class FolderLookFlow {
         });
         FolderFaderKit.colour(R.id.folder_background_amoled);
         assertEquals(0xFF000000, ganimede.prefs().getInt("folder_bg", 0));
-        leaveSettings(); open(0); background(0xFF000000); closePopup();
+        leaveSettings(); open(0); background(0xFF000000); WidgetPanelKit.closePopup();
     }
 
     @Test public void labelSizeSameAtOneAndTwoColumns() {
@@ -126,7 +125,7 @@ public final class FolderLookFlow {
         launchHome(); open(0);
         float[] one = new float[1];
         onView(label(0)).check((v, e) -> { if (e != null) throw e; one[0] = ((TextView) v).getTextSize(); });
-        closePopup(); open(1);
+        WidgetPanelKit.closePopup(); open(1);
         onView(label(0)).check((v, e) -> { if (e != null) throw e; assertEquals("label size at two columns", one[0], ((TextView) v).getTextSize(), 0.5f); });
         Rect bounds = card();
         onView(label(2)).check((v, e) -> {
@@ -138,7 +137,7 @@ public final class FolderLookFlow {
             Rect b = WidgetPanelKit.bounds(text);
             assertTrue("label fits card horizontally", b.left >= bounds.left && b.right <= bounds.right);
         });
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** The window: {status bar's bottom, navigation bar's top, width} in px, as the pop-up has to fit them. */
@@ -177,18 +176,18 @@ public final class FolderLookFlow {
         assertTrue("a tall folder is at most 50 % of the usable height: " + tall.height() + " > " + cap, tall.height() <= cap);
         assertTrue("top margin of a tall folder", tall.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall folder", bars[1] - tall.bottom >= gap);
-        closePopup();
+        WidgetPanelKit.closePopup();
         assertTrue("enough activities for a tall two-column folder", apps.size() >= 20);
         open(2); Rect two = card();
         assertEquals("a two-column folder is as wide (px)", wide, two.width(), 1f);
         assertTrue("a tall two-column folder is at most 50 % of the usable height: " + two.height() + " > " + cap, two.height() <= cap);
         assertTrue("top margin of a tall two-column folder", two.top - bars[0] >= gap);
         assertTrue("bottom margin of a tall two-column folder", bars[1] - two.bottom >= gap);
-        closePopup(); open(1);
+        WidgetPanelKit.closePopup(); open(1);
         Rect few = card();
         assertEquals("a short folder is as wide too (px)", wide, few.width(), 1f);
         assertEquals("and as tall as its content: its card (px)", WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.folder_card)).height(), few.height(), 1f);
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /**
@@ -214,7 +213,7 @@ public final class FolderLookFlow {
         Rect icon = WidgetPanelKit.bounds(WidgetPanelKit.capture(iconOf(at(R.id.folder_row, R.id.home_screen, 0))));
         open(0);
         assertGrowsOutOf(icon, "the folder's icon");
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /** Issue 199 with 191: a folder listed by the empty search, a row as wide as the list, grows out of its icon too. */
@@ -227,7 +226,7 @@ public final class FolderLookFlow {
         onView(row).perform(click());
         awaitOpen();
         assertGrowsOutOf(icon, "the folder's icon");
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /**
@@ -239,7 +238,7 @@ public final class FolderLookFlow {
         Rect[] rest = alfaTappedWithTheKeyboardUp();
         View card = WidgetPanelKit.capture(R.id.folder_popup);
         assertPivotLeft(card, rest, "the folder's icon, the card at rest once the keyboard is gone,");
-        closePopup();
+        WidgetPanelKit.closePopup();
     }
 
     /**
@@ -430,7 +429,6 @@ public final class FolderLookFlow {
         ViewConditionIdlingResource.await("folder opened with its current entries laid out", popup,
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getScaleY() == 1 && entriesLaidOut(v));
     }
-    private void closePopup() { View popup = WidgetPanelKit.capture(R.id.folder_popup); pressBack(); ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow()); }
     private static void checked(int id) { onView(withId(id)).check((v, e) -> { if (e != null) throw e; assertTrue("selected colour", v.createAccessibilityNodeInfo().isChecked()); }); }
     private static Matcher<View> entry(int index) { return at(R.id.folder_entry, R.id.folder_card, index); }
     private static Matcher<View> label(int index) { return allOf(withId(R.id.entry_label), isDescendantOfA(entry(index))); }
@@ -476,7 +474,7 @@ public final class FolderLookFlow {
         onView(withId(R.id.folder_card)).check((v, e) -> { if (e != null) throw e; assertEquals("folder drawable colour", expected, ((GradientDrawable) v.getBackground()).getColor().getDefaultColor()); });
     }
     private static Rect card() { return WidgetPanelKit.bounds(WidgetPanelKit.capture(R.id.folder_popup)); }
-    private int folderRow(int index) { open(index); int h = WidgetPanelKit.capture(entry(0)).getHeight(); closePopup(); return h; }
+    private int folderRow(int index) { open(index); int h = WidgetPanelKit.capture(entry(0)).getHeight(); WidgetPanelKit.closePopup(); return h; }
     private int drawerRow(String typed) {
         WidgetPanelKit.awaitHomeFocus(); onView(withId(R.id.home_screen)).perform(swipeUp());
         onView(withId(R.id.app_search)).perform(replaceText(typed.isEmpty() ? "Calendar" : typed), closeSoftKeyboard());

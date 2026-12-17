@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static org.junit.Assert.assertNotNull;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.longClick;
@@ -131,7 +132,7 @@ public final class PermissionExplanationFlow {
         ganimede.openSettings();
         IconsCardFlow.tap(withId(R.id.settings_privacy));
         IconsCardFlow.tap(withId(R.id.settings_permission_contacts));
-        asksForContacts("the first tap did not open Android's Contacts permission dialog");
+        asksForPermission("the first tap did not open Android's Contacts permission dialog");
         device.pressBack(); // only Android's dialog is driven by UiAutomator
         assertTrue("Back did not close Android's permission dialog", device.wait(Until.gone(permissionController()), 5_000));
         SettingsPress.awaitReady(withId(R.id.settings_permission_contacts));
@@ -139,7 +140,7 @@ public final class PermissionExplanationFlow {
         assertFalse("Back was recorded as a refusal", ganimede.prefs().getBoolean("asked:" + Manifest.permission.READ_CONTACTS, false));
 
         IconsCardFlow.tap(withId(R.id.settings_permission_contacts));
-        asksForContacts("the next tap did not ask again (opened App info?)");
+        asksForPermission("the next tap did not ask again (opened App info?)");
         device.pressBack();
         assertTrue("Back did not close the second permission dialog", device.wait(Until.gone(permissionController()), 5_000));
         SettingsPress.awaitReady(withId(R.id.settings_permission_contacts));
@@ -149,7 +150,7 @@ public final class PermissionExplanationFlow {
         return By.pkg(Pattern.compile(".*permissioncontroller"));
     }
 
-    private void asksForContacts(String failure) {
+    private void asksForPermission(String failure) {
         assertTrue(failure + " within 8 s", device.wait(Until.hasObject(permissionController()), 8_000));
         // Back before the dialog's window has input focus is dropped and the system ANRs the task (CI 48925219519)
         assertTrue(failure + ": the dialog never got the focus", device.wait(d -> permissionControllerFocused(), 8_000));
@@ -186,5 +187,34 @@ public final class PermissionExplanationFlow {
         onView(withId(R.id.ask_negative)).inRoot(WidgetPanelKit.dialogWith(R.id.ask_message)).perform(click());
         ViewConditionIdlingResource.await("Cancel did not close the explanation", message, v -> !v.isAttachedToWindow());
         onView(withId(R.id.ask_message)).check(doesNotExist());
+    }
+
+    /** Issue 303: Android stops asking after two refusals; the next tap on the date then opens App info, never nothing. */
+    @Test public void theDateOpensAppInfoAfterTheCalendarIsRefusedTwice() throws Exception {
+        assertEquals("the calendar must start denied under Orchestrator clearPackageData", PackageManager.PERMISSION_DENIED,
+                InstrumentationRegistry.getInstrumentation().getTargetContext().checkSelfPermission(Manifest.permission.READ_CALENDAR));
+        Shell.run("pm clear-permission-flags " + GanimedeRule.PKG + " android.permission.READ_CALENDAR user-set user-fixed");
+        assertTrue(ganimede.seed().commit());
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        refuseTheCalendar("first");
+        refuseTheCalendar("second");
+        CalendarHomeFlow.Opened info = new CalendarHomeFlow.Opened(
+                i -> android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS.equals(i.getAction()));
+        InstrumentationRegistry.getInstrumentation().addMonitor(info);
+        try {
+            onView(withId(R.id.home_date)).perform(click());
+            assertNotNull("the third tap opens App info", info.intent);
+        } finally {
+            InstrumentationRegistry.getInstrumentation().removeMonitor(info);
+        }
+    }
+
+    private void refuseTheCalendar(String time) {
+        onView(withId(R.id.home_date)).perform(click());
+        asksForPermission("the " + time + " tap on the date did not open Android's permission dialog");
+        device.findObject(By.res(Pattern.compile(".*:id/permission_deny(_and_dont_ask_again)?_button"))).click(); // Android's own dialog
+        assertTrue("the " + time + " refusal did not close the dialog", device.wait(Until.gone(permissionController()), 5_000));
+        WidgetPanelKit.awaitHomeFocus();
     }
 }

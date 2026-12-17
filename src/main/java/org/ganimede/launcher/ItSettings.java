@@ -140,7 +140,6 @@ final class ItSettings {
         it("Red", "Rosso");
         it("White", "Bianco");
         it("Light grey", "Grigio chiaro");
-        it("Black", "Nero");
         it("AMOLED black", "Nero AMOLED");
         it("Dark blue", "Blu scuro");
         it("Widget panel", "Pannello widget");
@@ -166,7 +165,6 @@ final class ItSettings {
         it("Show battery percentage", "Mostra la percentuale della batteria");
         it("Show alphabet", "Mostra l'alfabeto");
         it("Tap a letter to jump to apps", "Tocca una lettera per saltare alle app");
-        it("The launcher's customisable button", "Il pulsante personalizzabile del launcher");
         it("Allow home screen rotation", "Consenti la rotazione della schermata Home");
         it("Darken wallpaper behind the app list", "Scurisci lo sfondo dietro l'elenco app");
         it("Darken Home wallpaper", "Scurisci lo sfondo della Home");
@@ -207,7 +205,6 @@ final class ItSettings {
         it("All calendars shown", "Tutti");
         it("Calendars to show", "Calendari da mostrare");
         it("No calendars on this phone", "Nessun calendario su questo telefono");
-        it("Music", "Musica");
         it("Media player on the home screen", "Lettore musicale nella schermata Home");
         it("Needed for the media player", "Serve per il lettore musicale");
         it("Needs notification access", "Serve l'accesso alle notifiche");
@@ -380,7 +377,6 @@ final class ItSettings {
         it("Increase", "Aumenta");
         it("Whole screen", "Tutto lo schermo");
         it("Screen", "Schermo");
-        it("Weather", "Meteo");
         it("Align", "Allinea");
         it("Left", "Sinistra");
         it("Centre", "Centro");

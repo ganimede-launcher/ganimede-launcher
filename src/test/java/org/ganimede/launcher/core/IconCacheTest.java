@@ -35,4 +35,34 @@ public class IconCacheTest {
         yes(!k.equals(IconCache.key(CLOCK, APK, FOR, LOOK, 168)), "another size in px");
         yes(!IconCache.key("a", "bc", FOR, LOOK, 147).equals(IconCache.key("ab", "c", FOR, LOOK, 147)), "fields do not run into each other");
     }
+
+    // Issue 277 (user's decision of 16/12, audit perf 16). API asked of the dev: IconCache.trimTo(level, size), the size in
+    // bytes Icons.trim leaves the drawn-icon cache at for an onTrimMemory level. ComponentCallbacks2's levels:
+    private static final int RUNNING_MODERATE = 5, RUNNING_LOW = 10, RUNNING_CRITICAL = 15, UI_HIDDEN = 20, BACKGROUND = 40,
+            MODERATE = 60, COMPLETE = 80;
+
+    public static void testHidingTheHomeAloneFreesNoIcon() {
+        eq(64 * MB, IconCache.trimTo(UI_HIDDEN, 64 * MB), "the Home hidden (UI_HIDDEN): it comes back at once, every icon stays");
+        eq(64 * MB, IconCache.trimTo(RUNNING_MODERATE, 64 * MB), "running, memory a little short: every icon stays");
+    }
+
+    public static void testMemoryShortWhileRunningHalvesTheIcons() {
+        eq(32 * MB, IconCache.trimTo(RUNNING_LOW, 64 * MB), "running, memory low: half the drawn icons go");
+        eq(32 * MB, IconCache.trimTo(RUNNING_CRITICAL, 64 * MB), "running, memory critical: half the drawn icons go");
+    }
+
+    public static void testInTheBackgroundTheIconsAreHalvedNotCleared() {
+        eq(32 * MB, IconCache.trimTo(BACKGROUND, 64 * MB),
+                "in the background (BACKGROUND): half kept, so the icons drawn last do not flash back in on return (16/12)");
+        eq(32 * MB, IconCache.trimTo(MODERATE, 64 * MB), "in the background, mid-list of what Android would kill: still half");
+    }
+
+    public static void testAboutToBeKilledTheIconsAreCleared() {
+        eq(0, IconCache.trimTo(COMPLETE, 64 * MB), "next to be killed (COMPLETE): everything goes, as Android asks");
+    }
+
+    public static void testAnOddOrEmptyCacheIsHalvedDown() {
+        eq(3, IconCache.trimTo(BACKGROUND, 7), "7 bytes: 3 kept, never more than half");
+        eq(0, IconCache.trimTo(BACKGROUND, 0), "an empty cache stays empty");
+    }
 }

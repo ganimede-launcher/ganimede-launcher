@@ -24,10 +24,7 @@ if [ -n "${PLAN:-}" ]; then # PLAN=n: print n ONLY regexes splitting the picked 
   # PLAN=auto: n = ceil(total seconds / PLAN_TARGET), 1..18 (PLAN_TARGET default 300), so a longer suite adds shards instead of minutes
   for f in "${picked[@]}"; do name=$(basename "$f" .sh); echo "${name#*-}"; done \
     | awk -v f="$TIMES" 'BEGIN { while ((getline l < f) > 0) { split(l, a, " "); t[a[1]] = a[2] } } { print ($1 in t ? t[$1] : 120), $1 }' \
-    | sort -nr | awk -v k="$PLAN" -v target="${PLAN_TARGET:-300}" '{ w[NR] = $1; n[NR] = $2; sum += $1 }
-      END { if (k == "auto") { k = int((sum + target - 1) / target); if (k > 18) k = 18; if (k < 1) k = 1 }
-        for (r = 1; r <= NR; r++) { i = 0; for (j = 1; j < k; j++) if (load[j] < load[i]) i = j; load[i] += w[r]; s[i] = s[i] (s[i] == "" ? "" : "|") n[r] }
-        for (j = 0; j < k; j++) if (s[j] != "") print "^(" s[j] ")$" }'
+    | sort -nr | awk -v k="$PLAN" -v target="${PLAN_TARGET:-300}" -v sep='|' -v pre='^(' -v post=')$' -f "$HERE/plan.awk"
   exit 0
 fi
 . "$HERE/lib.sh"

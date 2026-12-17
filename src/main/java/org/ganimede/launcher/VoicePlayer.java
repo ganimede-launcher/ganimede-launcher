@@ -12,7 +12,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.AssetFileDescriptor;
 import android.content.res.ColorStateList;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -444,10 +443,7 @@ final class VoicePlayer {
             time.setId(R.id.voice_player_time);
             setGravity(Gravity.CENTER_VERTICAL);
             setPaddingRelative(ui.dp(2), 0, ui.dp(12), 0);
-            GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(ui.dp(24));
-            pill.setColor(Colors.alpha(ui.accent, 0x26));
-            setBackground(pill);
+            setBackground(ui.round(Colors.alpha(ui.accent, 0x26), 24));
             button.setPadding(ui.dp(14), ui.dp(14), ui.dp(14), ui.dp(14)); // the same 20 dp glyph in a 48 dp target
             button.setOnClickListener(v -> toggle(uri, kept));
             addView(button, new LayoutParams(ui.dp(48), ui.dp(48)));

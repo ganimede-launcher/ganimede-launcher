@@ -240,10 +240,6 @@ public class InboxTest {
         return new CharSequence[] {who, what, key};
     }
 
-    private static List<String> texts(List<Inbox.Line> lines) {
-        return lines.stream().map(l -> l.text().toString()).toList();
-    }
-
     /**
      * Issue 268 R3: an app that does not set android.isGroupConversation still has a group when two other people write in it;
      * one other person and the user (by null sender or by name, as text of any kind) stay a chat of two.

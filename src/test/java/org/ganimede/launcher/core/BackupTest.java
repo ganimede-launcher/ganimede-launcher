@@ -20,6 +20,30 @@ import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 
 public class BackupTest {
+    /** Issue 293 G5: SettingsBackup untags, migrates, then validates each restored value in this order. */
+    public static void testARestoredLabelScaleStaysWithinTheSettingsRange() {
+        Object restored = Backup.older("label_scale", Backup.untag("i", 300));
+        eq(150, restored, "restored label_scale=300 must clamp to the Settings maximum");
+        yes(Backup.fits("label_scale", restored), "the clamped label scale is accepted by restore");
+    }
+
+    public static void testARestoredLabelScaleRespectsTheSettingsMinimum() {
+        eq(60, Backup.older("label_scale", Backup.untag("i", 25)), "restored label_scale=25 must clamp to the Settings minimum");
+    }
+
+    public static void testARestoredColumnHeightStaysWithinTheSettingsRange() {
+        eq(95, Backup.older("list_apps_h", Backup.untag("i", 100)), "restored list_apps_h=100 must clamp to the Settings maximum");
+    }
+
+    public static void testARestoredColumnHeightRespectsTheSettingsMinimum() {
+        eq(20, Backup.older("list_apps_h", Backup.untag("i", 5)), "restored list_apps_h=5 must clamp to the Settings minimum");
+    }
+
+    public static void testRestoringValuesInsideTheSettingsRangesKeepsThem() {
+        for (int value : new int[]{60, 100, 150}) eq(value, Backup.older("label_scale", value), "a reachable label scale stays");
+        for (int value : new int[]{20, 50, 95}) eq(value, Backup.older("list_apps_h", value), "a reachable column height stays");
+    }
+
     public static void testTheWidgetPanelSwitchTravelsAndRestoresAsABoolean() {
         String key = Preferences.WIDGET_PANEL_KEY;
         eq("b", Backup.typeOf(key), "the widget panel switch is a known boolean preference");
@@ -105,15 +129,25 @@ public class BackupTest {
 
     public static void testNumbersStayInTheirRange() {
         yes(Backup.fits("accent", -4_000_000), "numbers without a range");
-        yes(Backup.fits("label_scale", 25) && Backup.fits("label_scale", 300) && !Backup.fits("label_scale", 24) && !Backup.fits("label_scale", 301), "the edges");
+        assertSettingsRange("label_scale", Preferences.LABEL_SCALE_MIN, Preferences.LABEL_SCALE_MAX);
         yes(Backup.fits("fav_gap", 0) && Backup.fits("fav_gap", 32) && !Backup.fits("fav_gap", 33), "spacing between favourites");
+    }
+
+    public static void testColumnHeightValidationHasExactlyTheSettingsLimits() {
+        assertSettingsRange("list_apps_h", Preferences.COLUMN_HEIGHT_MIN, Preferences.COLUMN_HEIGHT_MAX);
+    }
+
+    private static void assertSettingsRange(String key, int min, int max) {
+        yes(Backup.fits(key, min) && Backup.fits(key, max), key + " accepts both Settings limits");
+        yes(!Backup.fits(key, min - 1), key + " RANGES minimum must equal the Settings minimum " + min);
+        yes(!Backup.fits(key, max + 1), key + " RANGES maximum must equal the Settings maximum " + max);
     }
 
     /** Every number the home screen sizes things by: key, lowest and highest value kept. */
     private static final Object[][] LIMITS = {
         {"icon_size", 20, 80},
-        {"alpha_size", 10, 20}, {"label_scale", 25, 300}, {"clock_dp", 40, 160}, {"clock_dp_chosen", 40, 160},
-        {"list_apps_h", 5, 100}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"blur_home", 0, 100}, {"blur", 0, 100},
+        {"alpha_size", 10, 20}, {"label_scale", Preferences.LABEL_SCALE_MIN, Preferences.LABEL_SCALE_MAX}, {"clock_dp", 40, 160}, {"clock_dp_chosen", 40, 160},
+        {"list_apps_h", Preferences.COLUMN_HEIGHT_MIN, Preferences.COLUMN_HEIGHT_MAX}, {"dim", 0, 95}, {"dim_home", 0, 95}, {"blur_home", 0, 100}, {"blur", 0, 100},
         {"fav_gap", 0, 32}, {"folder_alpha", 0, 100}, {"folder_cols", 1, 5},
         {"folder_icon", 20, 80}, {"m_clock_x", 0, 4000}, {"m_clock_y", 0, 4000}, {"m_alpha_y", 0, 4000}};
 
@@ -174,6 +208,57 @@ public class BackupTest {
     public static void testARestoreKeepsThisPhonesSuggestionsSwitch() {
         eq(Map.of("web_suggestions", true), Backup.kept(Map.of("web_suggestions", true)), "the consent given on this phone stays");
         eq(Map.of(), Backup.kept(Map.of("web_suggestions", "true")), "a value that is not a switch is not carried over");
+    }
+
+    /** Issue 278 (S3): the photo engine sends photos to a non-free service once its dialog is accepted: this phone's consent, never in a file. */
+    public static void testThePhotoEngineNeverTravels() {
+        yes(!Backup.travels("photo_engine"), "not written to a backup file");
+        yes(!Backup.restorable("photo_engine"), "not taken from a file: only the «Motore foto» dialog turns it on");
+    }
+
+    public static void testARestoreKeepsThisPhonesPhotoEngine() {
+        eq(Map.of("photo_engine", "Google Lens"), Backup.kept(Map.of("photo_engine", "Google Lens")),
+                "the engine accepted on this phone stays through the restore's clear()");
+        eq(Map.of(), Backup.kept(Map.of("photo_engine", 3)), "a value that is not text is not carried over");
+    }
+
+    // Issue 278 (S4). API asked of the dev: Backup.kept(old, restored), this phone's own state kept through a restore of the
+    // file's values; Backup.kept(old) is kept(old, old). The Suggestions switch stays on only while what is typed still goes
+    // to the service its consent named (WebSuggest.source); no engine, on the phone or in the file, is DuckDuckGo.
+
+    public static void testAFileSendingSearchesElsewhereTurnsSuggestionsOff() {
+        Map<String, Object> kept = Backup.kept(Map.of("web_suggestions", true, "engine", "DuckDuckGo"), Map.of("engine", "Google"));
+        yes(!Boolean.TRUE.equals(kept.get("web_suggestions")),
+                "consent given for DuckDuckGo, the file brings Google: what is typed would go to Google unasked, so the switch is off");
+    }
+
+    public static void testAFileSendingSearchesToTheSamePlaceKeepsSuggestions() {
+        eq(true, Backup.kept(Map.of("web_suggestions", true, "engine", "DuckDuckGo"), Map.of("engine", "Perplexity")).get("web_suggestions"),
+                "Perplexity's suggestions come from DuckDuckGo, the service the consent named: the switch stays on");
+        eq(true, Backup.kept(Map.of("web_suggestions", true, "engine", "DuckDuckGo"), Map.of("engine", "DuckDuckGo")).get("web_suggestions"),
+                "the same engine in the file: the switch stays on");
+    }
+
+    public static void testAMissingEngineIsDuckDuckGo() {
+        yes(!Boolean.TRUE.equals(Backup.kept(Map.of("web_suggestions", true, "engine", "Google"), Map.of()).get("web_suggestions")),
+                "consent given for Google, a file without an engine: DuckDuckGo after the restore, so the switch is off");
+        eq(true, Backup.kept(Map.of("web_suggestions", true), Map.of()).get("web_suggestions"),
+                "no engine on the phone nor in the file: DuckDuckGo both times, the switch stays on");
+    }
+
+    // Issue 278 (S8). API asked of the dev: Backup.themeText(CharSequence), the text «Incolla tema» parses, or null: the clip
+    // item's own text (ClipData.Item.getText, null for a link or a file; never coerceToText, which reads them whole).
+
+    public static void testAThemeIsReadOnlyFromTheClipsText() {
+        eq(null, Backup.themeText(null), "a clip of a link or a file has no text: no theme, nothing read from it");
+        String theme = "{\"ganimede_theme\":1,\"accent\":-5711246}";
+        eq(theme, Backup.themeText(theme), "a copied theme is parsed as it is");
+    }
+
+    public static void testAPastedThemeIsAtMost64KB() {
+        String limit = "x".repeat(64 * 1024);
+        eq(limit, Backup.themeText(limit), "65 536 characters, the size of the longest setting a file may hold: still read");
+        eq(null, Backup.themeText(limit + "x"), "one more: no theme, the text is not parsed on the main thread");
     }
 
     /**
@@ -567,27 +652,101 @@ public class BackupTest {
         eq("بريد", Backup.name("بريد"), "a right-to-left name: its letters are not direction marks, it stays");
     }
 
+    // ---- issue 270, defect 2 (what 269 left): the hidden apps come back from a file as Settings › Hidden apps shows an app
+    // that is not on this phone, by its key ("package/class", "#serial" for another profile's). An entry with a control or
+    // direction character, or longer than a key may be (512, withinLimits), names no app: left out, the others stay. Not cut
+    // to 64 like a name: a real key is often longer and would no longer name its app. Expected API: Backup.appKeys(Set<String>
+    // fromFile) -> the entries kept, asked by the restore for "hidden".
+
+    public static void testHiddenAppsFromAFileKeepTheirKeysWhole() {
+        String longKey = "org.example.messages/org.example.messages.ui.conversations.ConversationListActivity";
+        Set<String> real = Set.of("com.a/.Main", "com.b/.Main#10", longKey, "org.example/org.example.Outer$Inner");
+        eq(real, Backup.appKeys(real), "the keys the Home writes, an 84-character one and a nested class included, come back as they are");
+    }
+
+    public static void testAHiddenEntryThatIsNoAppKeyIsLeftOut() {
+        Set<String> file = Set.of("com.a/.Main", "‮com.evil/.Main", "com.c/.Main\n", "com.d/.‏Main", "com.e/.M" + "a".repeat(512));
+        eq(Set.of("com.a/.Main"), Backup.appKeys(file),
+                "a right-to-left override, a line break, a direction mark, 513+ characters: left out; the real key stays");
+    }
+
+    // ---- issue 270, defect 1: a folder ("folder:*") and the links ("custom_shortcuts") are JSON that org.json reads by
+    // recursion; text nested deep enough throws StackOverflowError, which no catch (Exception) stops, on the restore's thread
+    // or later on the Home's. A restore refuses these values when their brackets ({ and [, outside JSON strings) open more
+    // than 32 deep, before any parse (the whole file is parsed on the file thread, whose catch takes StackOverflowError: lot
+    // 270-267, defect 4). Expected API: Backup.shallow(String json), true when no bracket opens past depth 32, itself without
+    // recursion; Backup.fits refuses a deeper folder or link list.
+
+    /** n arrays, one inside the other, closed. */
+    private static String nested(int n) {
+        return "[".repeat(n) + "]".repeat(n);
+    }
+
+    public static void testTextNested32DeepIsShallowEnough() {
+        yes(Backup.shallow(nested(32)), "32 arrays one inside the other: the deepest a value may go");
+        yes(Backup.shallow("{\"apps\":" + nested(31) + "}"), "an object around 31 nested arrays: 32 deep, it comes back");
+    }
+
+    public static void testTextNested33DeepIsRefused() {
+        yes(!Backup.shallow(nested(33)), "33 nested arrays: refused");
+        yes(!Backup.shallow("{\"apps\":" + nested(32) + "}"), "an object around 32 nested arrays: 33 deep, refused");
+        yes(!Backup.shallow("[".repeat(1_000_000)), "a million brackets never closed (1 MB, under the file's 4 MB cap): refused, with no stack overflow of its own");
+    }
+
+    public static void testBracketsInsideAJsonStringAreText() {
+        yes(Backup.shallow("{\"name\":\"" + "[".repeat(40) + "\",\"apps\":[]}"), "a folder named with 40 brackets: letters of a string, not depth");
+        yes(Backup.shallow("{\"name\":\"a\\\"" + "{".repeat(40) + "\",\"apps\":[]}"), "an escaped quote does not end the name: the braces after it stay text");
+    }
+
+    public static void testTheTestHomeIsShallow() {
+        String folder = (String) LivePrefsTest.SETTINGS.get("folder:1733300000000");
+        yes(Backup.shallow(folder), "the test Home's folder (rule 25)");
+        yes(Backup.shallow("[{\"name\":\"Wiki\",\"uri\":\"https://it.wikipedia.org/wiki/%s\"}]"), "a link list as Settings writes it");
+        String file = "{\"app\":\"ganimede-launcher\",\"version\":1,\"values\":{\"folder:1733300000000\":{\"t\":\"s\",\"v\":"
+                + "\"" + folder.replace("\"", "\\\"") + "\"},\"hidden\":{\"t\":\"set\",\"v\":[\"com.a/.Main\"]}},"
+                + "\"images\":{\"fab_icon\":\"iVBORw0KGgo=\"}}";
+        yes(Backup.shallow(file), "a whole backup file as SettingsBackup writes it: 4 deep");
+    }
+
+    public static void testADeepFolderOrLinkListDoesNotFit() {
+        yes(!Backup.fits("folder:1", "{\"apps\":" + nested(32) + "}"), "a folder 33 deep: left out of the restore, before anything parses it");
+        yes(!Backup.fits("custom_shortcuts", nested(33)), "a link list 33 deep: left out, before anything parses it");
+        yes(Backup.fits("folder:1", (String) LivePrefsTest.SETTINGS.get("folder:1733300000000")), "the test Home's folder fits");
+        yes(Backup.fits("rn:com.a/.Main", "[".repeat(40)), "a rename is plain text, never parsed: its brackets are letters");
+    }
+
+    // ---- lot 270-267, defects 1 and 3 (platform, reviewer): Android's org.json is lenient, so a hostile file can hide depth from
+    // a scan that knows only double-quoted strings. It reads '...' as a string, skips /* */, // and # comments, and reads an
+    // unquoted word (up to one of {}[]/\:,=;# and blanks) as a string, a " inside it included. A " that org.json reads as
+    // text opens a string for the scan, and the brackets after it look like letters. Backup.shallow stays the fast refusal (the
+    // catches in Layout, Sunflower and SettingsBackup.portableFolder are the guarantee, BackupNestingFlow): it must never say
+    // shallow for text org.json reads deeper than 32. Our own files are strict JSON, so refusing any such trick is fine.
+
+    public static void testDepthHiddenBehindASingleQuotedQuoteIsRefused() {
+        yes(!Backup.shallow("['\"'," + nested(40) + "]"), "['\"', then 40 nested arrays: org.json reads '\"' as a string, so the arrays are 41 deep: refused");
+    }
+
+    public static void testDepthHiddenBehindACommentIsRefused() {
+        yes(!Backup.shallow("/*\"*/" + nested(40)), "a /* \" */ comment, then 40 nested arrays: org.json skips the comment: refused");
+        yes(!Backup.shallow("//\"\n" + nested(40)), "a // \" comment line, then 40 nested arrays: refused");
+        yes(!Backup.shallow("#\"\n" + nested(40)), "a # \" comment line, then 40 nested arrays: refused");
+    }
+
+    public static void testDepthHiddenBehindAnUnquotedWordIsRefused() {
+        yes(!Backup.shallow("[a\"," + nested(40) + "]"), "[a\", then 40 nested arrays: org.json reads a\" as one unquoted string: 41 deep, refused");
+    }
+
+    public static void testAFolderOrLinkListHidingItsDepthDoesNotFit() {
+        yes(!Backup.fits("folder:1", "{\"name\":'\"',\"apps\":" + nested(40) + "}"), "a folder named '\"' with apps 40 deep: left out of the restore");
+        yes(!Backup.fits("custom_shortcuts", "[{\"name\":'\"'}," + nested(40) + "]"), "a link list with a link named '\"' and a list 40 deep: left out");
+    }
+
     public static void testAWaitingMoveNeitherTravelsNorOutlivesARestore() {
         String k = Preferences.PENDING_MOVE_KEY;
         yes(!Backup.travels(k), k + ": a move waiting for the panel is never written to a backup file");
         yes(!Backup.restorable(k), k + ": nor read from one");
         yes(!Backup.kept(Map.of(k, new Preferences.WaitingMove("wid", "12").stored())).containsKey(k),
                 k + ": a restore drops it, as it frees the folder's widget it names");
-    }
-    public static void testPhotoEngineTravelsAndRestoresLikeTheWebEngine() {
-        eq("s", Backup.typeOf("photo_engine"), "known textual preference");
-        yes(Backup.travels("photo_engine") && Backup.restorable("photo_engine"), "written and restored");
-        for (String engine : new String[]{"None", "Google Lens", "Bing", "TinEye"}) {
-            yes(Backup.fits("photo_engine", engine), "accepted: " + engine);
-            eq(java.util.Map.of("photo_engine", engine), roundTrip(java.util.Map.of("photo_engine", engine)), "round trip");
-        }
-    }
-
-    public static void testPhotoEngineRejectsNonTextualBackupValues() {
-        yes(Backup.fits("photo_engine", "Bing"), "the key must exist before testing its type guard");
-        for (Object bad : new Object[]{true, 1, 1f, java.util.Set.of("Bing")})
-            yes(!Backup.fits("photo_engine", bad), "refuse " + bad);
-        yes(!Backup.fits("photo_engine", null), "refuse null");
     }
 
 

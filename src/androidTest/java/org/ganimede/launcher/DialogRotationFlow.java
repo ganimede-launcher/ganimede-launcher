@@ -88,4 +88,47 @@ public final class DialogRotationFlow {
     private static int dp(View v, float dp) {
         return Math.round(dp * v.getResources().getDisplayMetrics().density);
     }
+
+    /** Issue 304: an open folder is 80% of the screen (issue 173) after a turn too, both ways, and inside it. */
+    @Test
+    public void anOpenFolderIsEightyPercentOfTheTurnedScreen() throws Exception {
+        assertTrue(ganimede.seed().putString("fav", "f:look").putBoolean("rotate", true)
+                .putString("folder:look", "{\"name\":\"Tre\",\"where\":\"fav\",\"apps\":[" + APPS + "]}").commit());
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(WidgetPanelKit.nth(R.id.folder_row, R.id.home_screen, 0)).perform(click());
+        View popup = WidgetPanelKit.captureInDialog(R.id.folder_popup);
+        awaitFolder(popup, false);
+        device.setOrientationLeft();
+        awaitFolder(popup, true);
+        device.setOrientationNatural();
+        awaitFolder(popup, false);
+    }
+
+    /** The turn builds the open folder again: the widget being resized keeps its handle. */
+    @Test
+    public void aTurnKeepsTheFoldersWidgetInResize() throws Exception {
+        try (FolderWidgetKit kit = new FolderWidgetKit(ganimede)) {
+            kit.saveTheUsersFolder();
+            ganimede.prefs().edit().putBoolean("rotate", true).commit();
+            kit.launchHome();
+            View popup = FolderWidgetKit.openFolder("wid");
+            FolderWidgetKit.openWidgetMenu(0);
+            WidgetPanelKit.tapInSheet(R.id.menu_resize_widget);
+            FolderWidgetKit.awaitHandle(popup);
+            device.setOrientationLeft();
+            awaitFolder(popup, true);
+            FolderWidgetKit.awaitHandle(popup);
+        }
+    }
+
+    private static void awaitFolder(View popup, boolean landscape) {
+        WidgetPanelKit.awaitOrFail((landscape ? "landscape" : "portrait") + ": the folder is 80% of the screen and inside it", popup, v -> {
+            android.util.DisplayMetrics screen = v.getResources().getDisplayMetrics();
+            android.graphics.Rect box = WidgetPanelKit.bounds(v);
+            return v.hasWindowFocus() && v.getScaleX() == 1 && !v.isLayoutRequested() && landscape == screen.widthPixels > screen.heightPixels
+                    && v.getWidth() == Math.round(0.8f * screen.widthPixels) && WidgetPanelKit.bounds(v.getRootView()).contains(box);
+        }, v -> "width " + v.getWidth() + ", box " + WidgetPanelKit.bounds(v) + ", window " + WidgetPanelKit.bounds(v.getRootView())
+                + ", screen " + v.getResources().getDisplayMetrics().widthPixels + "x" + v.getResources().getDisplayMetrics().heightPixels);
+    }
 }

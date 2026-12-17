@@ -24,10 +24,8 @@ final class FolderControls {
             IntConsumer setBackground, IntConsumer setAlpha, IntConsumer setColumns) {
         colours(kit, card, background, setBackground);
         kit.slider(card, kit.ui.tr("Background opacity (%)"), alpha, 0, 100, setAlpha);
-        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_alpha_control);
         if (setColumns != null) {
             kit.slider(card, kit.ui.tr("Columns"), columns, 1, 5, setColumns);
-            card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_columns_control);
         }
     }
 
@@ -108,7 +106,6 @@ final class FolderControls {
     /** The icon size of a level ({@code own}, null when it inherits {@code inherited}); reset makes it inherit again. */
     static void iconSize(SettingsKit kit, LinearLayout card, Integer own, int inherited, IntConsumer set, Runnable reset) {
         kit.inheritingSlider(card, kit.ui.tr("Icon size"), own, inherited, Bricks.ICON_MIN, Bricks.ICON_MAX, Bricks.STEP, set, reset);
-        card.getChildAt(card.getChildCount() - 1).setId(R.id.folder_icon_control);
     }
 
     private FolderControls() {}

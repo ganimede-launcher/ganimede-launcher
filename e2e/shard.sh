@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs e2e/run.sh split across the free test emulators (emulator-5554, emulator-5556; each has its own lock), waiting
 # while all are busy. run.sh's PLAN balances the sections by their last measured times; the Result lines are summed.
-# Usage: [ONLY=…] [SHARDS=n] e2e/shard.sh   (SHARDS: at most n emulators; e2e/any.sh is SHARDS=1)
+# Usage: [ONLY=…] [SHARDS=n] e2e/shard.sh   (SHARDS: at most n emulators; SHARDS=1: the first free one)
 # Exit: the worst run.sh exit (0 all passed). Each shard's whole log: e2e/out/<serial>/run.log
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"

@@ -94,9 +94,7 @@ final class Notices {
         bubble.setId(R.id.home_notice_row);
         bubble.setOrientation(LinearLayout.VERTICAL);
         bubble.setPaddingRelative(ui.dp(12), ui.dp(7), ui.dp(12), ui.dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ui.pal().card);
-        bg.setCornerRadius(ui.dp(14));
+        GradientDrawable bg = ui.round(ui.pal().card, 14);
         bg.setStroke(Math.max(1, ui.dp(1)), Colors.alpha(accent, 0x55));
         bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), bg, null));
         LinearLayout head = new LinearLayout(ui.a);
@@ -422,10 +420,7 @@ final class Notices {
         box.setId(R.id.notification_detail);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(10));
-        GradientDrawable sheet = new GradientDrawable();
-        sheet.setColor(ground);
-        sheet.setCornerRadius(ui.dp(28));
-        box.setBackground(sheet);
+        box.setBackground(ui.round(ground, 28));
 
         LinearLayout head = new LinearLayout(ui.a);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -482,10 +477,7 @@ final class Notices {
         open.setEllipsize(TextUtils.TruncateAt.END);
         open.setMinHeight(ui.dp(48));
         open.setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8));
-        GradientDrawable pill = new GradientDrawable();
-        pill.setCornerRadius(ui.dp(24));
-        pill.setColor(Colors.alpha(p.text, 0x1F));
-        open.setBackground(new RippleDrawable(ColorStateList.valueOf(p.ripple), pill, null));
+        open.setBackground(new RippleDrawable(ColorStateList.valueOf(p.ripple), ui.round(Colors.alpha(p.text, 0x1F), 24), null));
         open.setOnClickListener(v -> { d[0].dismiss(); if (list != null) list.dismiss(); open(s, it); });
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
         ol.topMargin = ui.dp(14);
@@ -671,10 +663,7 @@ final class Notices {
             b.setCompoundDrawablePadding(ui.dp(6));
             b.setText(seen.size() > 1 ? ui.tr("Open link") + " · " + Uri.parse(url).getHost() : ui.tr("Open link"));
             b.setPaddingRelative(ui.dp(12), ui.dp(8), ui.dp(14), ui.dp(8));
-            GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(ui.dp(18));
-            pill.setColor(Colors.alpha(ui.accent, 0x26));
-            b.setBackground(pill);
+            b.setBackground(ui.round(Colors.alpha(ui.accent, 0x26), 18));
             // Safe.webLinks only lets http(s) addresses through
             b.setOnClickListener(v -> ui.open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);

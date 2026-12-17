@@ -245,15 +245,6 @@ tapn() { # tapn text max-scrolls: waits for the text (or scrolls to it), then ta
   A shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2))
 }
 shot() { A exec-out screencap -p > "$OUT/$1.png"; }
-popup_shot() { # popup_shot photo-name: the Home's folder (its only folder_row) opened, at rest, photographed, closed again
-  local p
-  wait_until 10 eval 'rcx folder_row >/dev/null' && p=$(rcx folder_row) || { ko "no folder_row to open for $1"; return 1; }
-  A shell input tap $p
-  wait_until 10 eval 'rcx folder_card >/dev/null' && wait_until 10 settled || ko "the pop-up of $1 did not open"
-  shot "$1"
-  A shell input keyevent KEYCODE_BACK
-  wait_until 10 eval '! rcx folder_card >/dev/null' && wait_until 10 settled
-}
 dp() { echo $(($1 * DENS / 160)); }
 launcher_comps() { # installed launcher activities as "package/class", sorted (query-activities --brief indents lines and may print ".Class" short names)
   A shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
@@ -298,19 +289,6 @@ tabin() {
     rm -f "$SCR"; n=$((n + 1))
   done
   return 1
-}
-mv_to() { A shell input motionevent MOVE "$1" "$2"; } # a finger already down
-# The A-Z list, opened from the drawn alphabet (a tap on its letters browses, no keyboard), then pulled up until nothing moves.
-list_bottom() {
-  local n=0 prev=
-  A shell input tap $((W - $(dp 29))) $((H * 6 / 10))
-  wait_until 10 has "Cerca app" && wait_until 10 settled
-  while [ $n -lt 40 ] && [ "$(dump)" != "$prev" ]; do # guard-ok: loop control of a photo, not a check
-    prev=$(screen)
-    A shell input swipe $((W / 2)) $((H * 8 / 10)) $((W / 2)) $((H * 2 / 10)) 250
-    wait_until 10 settled
-    n=$((n + 1))
-  done
 }
 
 # bounds of the first node whose text (or content-desc with "desc:") is exactly $1: "x1 y1 x2 y2", empty if none
@@ -478,8 +456,6 @@ notif_on() {
   ko "Ganimede's notification listener was not bound after two grants (setting: $(A shell settings get secure enabled_notification_listeners | tr -d '\r'))"
 }
 bpref() { [ "$(pref "$1")" = "${2:-true}" ]; } # bpref key [true|false]: the stored boolean is that
-turned() { screen | grep -q '<hierarchy[^>]*rotation="[13]"'; } # the dump's root says the display is turned
-docked() { read -r _ y <<<"$(cx "desc:Calendar")"; [ -n "$y" ] && [ "$y" -gt $((H - $(dp 200))) ]; } # Calendar sits in the dock
 # clock_bounds: the clock's bounds, empty (and false) unless they are a real box inside the screen
 clock_bounds() {
   local b
@@ -519,11 +495,10 @@ fdiff() { compare -metric AE ${FUZZ:+-fuzz "$FUZZ"} "$1${3:+[$3]}" "$2${3:+[$3]}
 # and never "same": `! same` passed on it, `same && ko || ok` too. Use differ wherever a check wants a difference.
 differ() { [ "$(fdiff "$@")" -gt 0 ] 2>/dev/null; }
 hold() { A shell input draganddrop "$1" "$2" "$1" "$2" 1500; }  # long-press in place and release: opens the item's menu (home or pop-up)
-clear_text() { A shell input keyevent KEYCODE_MOVE_END; A shell input keyevent $(printf 'KEYCODE_DEL %.0s' $(seq 24)); }
 # seed [setp's settings ...]: a configured app without the wizard: onboarded, favourites, Italian, the
 # home role, and the settings given, all in one start (the APK must be installed). Leaves the home screen in front.
 SEED_FAV="com.google.android.calendar/com.android.calendar.AllInOneActivity&#10;com.google.android.deskclock/com.android.deskclock.DeskClock&#10;com.google.android.contacts/com.android.contacts.activities.PeopleActivity" # seed's favourites
-# The user's configuration of issue 194 (rule 25), for seed: the photo sections of Personalizza use it (shots194, shots238)
+# The user's configuration of issue 194 (rule 25), for seed: the photo sections use it (shots268)
 SEED194=(int icon_size 32 int fav_gap 0 boolean hide_labels true string font sans-serif-condensed string clock_style dayofweek int alpha_size 12
   boolean event_preview true boolean show_weather true boolean media_player true int list_clock_size 160 int clock_offset 200
   int list_clock_y -40 int line_offset 240 int list_line_y -300 string last_moved list_line_y int home_bottom 64

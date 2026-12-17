@@ -44,7 +44,7 @@ public final class BackupShortcutsFlow {
     @After public void giveHomeBack() throws Exception {
         widgets.close();
         folders.close();
-        PinShortcutFlow.role("add-role-holder android.app.role.HOME " + PinShortcutFlow.OTHER_HOME);
+        BackupKit.role("add-role-holder android.app.role.HOME " + BackupKit.OTHER_HOME);
     }
 
     /**
@@ -110,7 +110,7 @@ public final class BackupShortcutsFlow {
      */
     private String restoredWithAPageGone() throws Exception {
         String page = "s:" + BackupKit.FIXTURE + "|" + GONE + "|Pagina vecchia";
-        PinShortcutFlow.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG); // only the Home app may read shortcuts
+        BackupKit.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG); // only the Home app may read shortcuts
         Notifications.awaitSystem(() -> "Ganimede did not become the Home app", apps::hasShortcutHostPermission);
         assertTrue(ganimede.seed().putString("fav", "f:1001\n" + page)
                 .putString("folder:1001", FolderWidgetKit.folder("Cartella 1", List.of(BackupKit.APPS.get(0), page), List.of())).commit());
@@ -144,7 +144,7 @@ public final class BackupShortcutsFlow {
 
     @Test
     public void aShortcutItsAppStillOffersIsPinnedAgainAfterARestore() throws Exception {
-        PinShortcutFlow.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG); // only the Home app may pin
+        BackupKit.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG); // only the Home app may pin
         Notifications.awaitSystem(() -> "Ganimede did not become the Home app", apps::hasShortcutHostPermission);
         assertTrue(ganimede.seed().putString("fav", "s:" + BackupKit.FIXTURE + "|" + OFFERED + "|Nota fixture\n"
                 + "s:" + BackupKit.FIXTURE + "|" + GONE + "|Pagina vecchia").commit());

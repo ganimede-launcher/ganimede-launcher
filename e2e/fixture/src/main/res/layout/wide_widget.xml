@@ -3,7 +3,7 @@
     android:id="@id/wide_widget_content"
     android:layout_width="match_parent"
     android:layout_height="@dimen/wide_widget_height"
-    android:background="#444444"
+    android:background="@color/wide_widget"
     android:gravity="center"
     android:text="@string/wide_widget"
     android:textColor="#FFFFFF" />

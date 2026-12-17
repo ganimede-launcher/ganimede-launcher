@@ -23,6 +23,12 @@ import java.util.List;
  */
 final class BackupKit {
     static final String FIXTURE = "org.ganimede.fixture";
+    /** The emulator's own launcher, made the Home while a test sets Ganimede up. */
+    static final String OTHER_HOME = "com.google.android.apps.nexuslauncher";
+
+    static void role(String args) throws Exception {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().executeShellCommand("cmd role " + args).close();
+    }
     /** The user's Home of rule 25 with the e2e fixture's apps: no app, folder or shortcut of theirs. */
     static final List<String> APPS = List.of(FIXTURE + "/" + FIXTURE + ".Open", FIXTURE + "/" + FIXTURE + ".Mono");
 

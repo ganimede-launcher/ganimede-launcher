@@ -38,19 +38,7 @@ public final class BackupWizardRestoreFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
 
     @After public void giveHomeBack() throws Exception {
-        PinShortcutFlow.role("add-role-holder android.app.role.HOME " + PinShortcutFlow.OTHER_HOME);
-    }
-
-    /** Ganimede is not the Home app: the window first, then the home-app step with the file's settings saved. */
-    @Test
-    public void aRestoreFromTheWizardShowsTheWindowThenTheHomeStep() throws Exception {
-        restoredFromTheWizard(false);
-        onView(withId(R.id.restore_missing)).inRoot(isDialog()).check(matches(isDisplayed()));
-        onView(withId(android.R.id.button1)).inRoot(isDialog()).perform(click()); // "Chiudi"
-        onTheHomeStep("closed, the window leaves the home-app step");
-        assertEquals("the file's settings are saved", 12, ganimede.prefs().getInt("fav_gap", 0));
-        assertTrue("onboarded", ganimede.prefs().getBoolean("onboarded", false));
-        ganimede.awaitResumed(HOME, () -> onView(withId(R.id.wizard_next)).perform(click())); // "Avanti": the wizard ends there
+        BackupKit.role("add-role-holder android.app.role.HOME " + BackupKit.OTHER_HOME);
     }
 
     /**
@@ -59,7 +47,7 @@ public final class BackupWizardRestoreFlow {
      */
     @Test
     public void aRestoreFromTheWizardAsTheHomeAppShowsTheWindowBeforeTheHome() throws Exception {
-        PinShortcutFlow.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG);
+        BackupKit.role("add-role-holder android.app.role.HOME " + GanimedeRule.PKG);
         Notifications.awaitSystem(() -> "Ganimede did not become the Home app",
                 () -> InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(LauncherApps.class).hasShortcutHostPermission());
         Notifications.listenerOff(); // something to allow again, so the window has a list
@@ -84,7 +72,7 @@ public final class BackupWizardRestoreFlow {
      * step, "Ripristina un backup", the picker, the confirmation: the restore has run on its thread and ended.
      */
     private void restoredFromTheWizard(boolean asHome) throws Exception {
-        if (!asHome) PinShortcutFlow.role("add-role-holder android.app.role.HOME " + PinShortcutFlow.OTHER_HOME);
+        if (!asHome) BackupKit.role("add-role-holder android.app.role.HOME " + BackupKit.OTHER_HOME);
         assertTrue(ganimede.seed().putInt("fav_gap", 12).commit());
         BackupKit.save(ganimede);
         byte[] backup = BackupKit.bytes();

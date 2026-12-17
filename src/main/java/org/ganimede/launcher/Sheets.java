@@ -89,10 +89,7 @@ final class Sheets {
         box.setBackground(bg);
         View grip = new View(ui.a);
         grip.setId(R.id.menu_sheet_grip);
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(ui.pal().handle);
-        g.setCornerRadius(ui.dp(3));
-        grip.setBackground(g);
+        grip.setBackground(ui.round(ui.pal().handle, 3));
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(ui.dp(40), ui.dp(5));
         gl.gravity = Gravity.CENTER_HORIZONTAL;
         gl.bottomMargin = ui.dp(10);
@@ -252,10 +249,7 @@ final class Sheets {
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.setMinimumHeight(ui.dp(52));
             line.setPaddingRelative(ui.dp(8), ui.dp(4), ui.dp(12), ui.dp(4));
-            GradientDrawable press = new GradientDrawable();
-            press.setColor(Colors.WHITE);
-            press.setCornerRadius(ui.dp(16));
-            line.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, press));
+            line.setBackground(new RippleDrawable(ColorStateList.valueOf(ui.pal().ripple), null, ui.round(Colors.WHITE, 16)));
             TextView glyph = ui.plain(18, false, ui.accentText());
             glyph.setGravity(Gravity.CENTER);
             if (Glyph.has(row.glyph)) { // line icons stand on their own, no circle behind them

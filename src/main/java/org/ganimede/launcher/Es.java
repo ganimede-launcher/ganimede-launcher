@@ -255,7 +255,6 @@ final class Es {
         es("This phone has no flashlight", "Este teléfono no tiene linterna");
         es("Off", "Desactivado");
         es("Show the Ganimede button", "Mostrar el botón Ganimede");
-        es("A customisable button", "Un botón personalizable");
         es("Gestures", "Gestos");
         es("With double or triple tap on, a single tap responds with a slight delay.",
                 "Con el doble o el triple toque activados, el toque simple responde con un ligero retraso.");
@@ -322,7 +321,6 @@ final class Es {
         es("Icon size", "Tamaño de los iconos");
         es("Default size", "Tamaño predeterminado");
         es("Reset to default size?", "¿Volver al tamaño predeterminado?");
-        es("Arrange pages", "Ordenar páginas");
         es("App name size (%)", "Tamaño de los nombres de aplicaciones (%)");
         es("Original", "Original");
         es("Squircle", "Squircle");
@@ -492,7 +490,6 @@ final class Es {
         es("Red", "Rojo");
         es("White", "Blanco");
         es("Light grey", "Gris claro");
-        es("Black", "Negro");
         es("AMOLED black", "Negro AMOLED");
         es("Dark blue", "Azul oscuro");
         es("Widget panel", "Panel de widgets");
@@ -518,7 +515,6 @@ final class Es {
         es("Show battery percentage", "Mostrar el porcentaje de batería");
         es("Show alphabet", "Mostrar el alfabeto");
         es("Tap a letter to jump to apps", "Toca una letra para ir a las aplicaciones");
-        es("The launcher's customisable button", "El botón personalizable del launcher");
         es("Allow home screen rotation", "Permitir girar la pantalla de inicio");
         es("Darken wallpaper behind the app list", "Oscurecer el fondo de pantalla detrás de la lista de aplicaciones");
         es("Darken Home wallpaper", "Oscurecer el fondo de pantalla de inicio");
@@ -560,7 +556,6 @@ final class Es {
         es("All calendars shown", "Todos");
         es("Calendars to show", "Calendarios para mostrar");
         es("No calendars on this phone", "No hay calendarios en este teléfono");
-        es("Music", "Música");
         es("Media player on the home screen", "Reproductor multimedia en la pantalla de inicio");
         es("Needed for the media player", "Necesario para el reproductor multimedia");
         es("Needs notification access", "Requiere acceso a notificaciones");

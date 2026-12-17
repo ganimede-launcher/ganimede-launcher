@@ -74,8 +74,8 @@ public final class MagnetPreviewFlow {
     private float[] at;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
     }
 
     @Test public void aTapPicksAPartAndATapOnNothingLetsGo() {
@@ -195,7 +195,7 @@ public final class MagnetPreviewFlow {
         View panel = WidgetPanelKit.capture(R.id.home_favourites_panel);
         ViewConditionIdlingResource.await("the Home laid out", panel, v -> !v.getRootView().isLayoutRequested());
         Map<String, Object> start = places();
-        home.close();
+        WidgetPanelKit.destroyForRelaunch(home);
         home = null;
         assertTrue("fixture: the start saved the clock's place: " + start, start.containsKey("m_clock_y"));
         SharedPreferences.Editor e = ganimede.seed();
@@ -243,7 +243,7 @@ public final class MagnetPreviewFlow {
         Rect[] parts = boxes();
         assertFalse("the faint box has its size", parts[2].isEmpty());
         noOverlap(parts);
-        settings.close();
+        WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
 
         ganimede.launchHome();

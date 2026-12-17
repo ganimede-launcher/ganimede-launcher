@@ -5,8 +5,8 @@ import static org.ganimede.launcher.Expect.yes;
 
 /**
  * Issue 200, Specifica 2, 5, 6: a blur percentage becomes a radius, linear with 100 % = 150 px (the cap the AOSP "Window
- * blurs" guide advises): the blur behind the Home's, app list's and Settings' windows (FLAG_BLUR_BEHIND with
- * setBlurBehindRadius), and the pop-ups' own background blur (Window.setBackgroundBlurRadius); which percentage applies in
+ * blurs" guide advises): the wallpaper's blur on the Home's, app list's and Settings' windows and the pop-ups' blur, each
+ * through the window's own background (Window.setBackgroundBlurRadius, issue 284); which percentage applies in
  * which state; Android 12 (API 31) or later only. Expected radii by hand: percent x 150 / 100, times the pop-up's progress.
  */
 public class BlurTest {

@@ -30,8 +30,8 @@ public final class SideBySideFlow {
     private CalendarKit calendar;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (calendar != null) calendar.close();
     }
 
@@ -48,7 +48,7 @@ public final class SideBySideFlow {
         Rect line = PreviewFrame.bounds(previewLine), event = PreviewFrame.bounds(previewEvent);
         assertTrue("in the preview the section is right of the line (" + event.left + " >= " + line.right + ")", event.left >= line.right);
         assertTrue("and beside it: line " + line + ", events " + event, event.top < line.bottom && line.top < event.bottom);
-        settings.close();
+        WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
         unmoved();
 

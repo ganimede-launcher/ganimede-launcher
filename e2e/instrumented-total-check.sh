@@ -36,4 +36,14 @@ if [ $rc -eq 0 ] && grep -q 'Instrumented: 5 test(s) run' <<<"$out" && ! grep -q
   echo "ok: a failing shard's 'Tests found: 5, Tests run: 5,' counts 5 once: a class that ran and failed is not reported as not found (the shard is red by itself)"
 else fail "a shard at 'FAILURES!!! Tests found: 5, Tests run: 5,  Failures: 1' must count 5 tests run (not 10) and exit 0"; fi
 
+# issue 297: without a class filter the tests run must be the @Test of the sources, or a class has been left out in silence
+mkdir -p "$T/src"; printf '    @Test public void a() {}\n    @Test\n    public void b() {}\n    // @Test is not one here\n' > "$T/src/X.java"
+export SRC="$T/src"
+run one ''
+if [ $rc -eq 0 ]; then echo "ok: the whole suite, 2 tests run of 2 in the sources, is green"
+else fail "2 tests run of 2 in the sources must exit 0"; fi
+run red ''
+if [ $rc -ne 0 ] && grep -q '5 test(s) run, 2 in the sources' <<<"$out"; then echo "ok: a count different from the sources' is red and says both"
+else fail "5 tests run and 2 in the sources must exit non-zero saying '5 test(s) run, 2 in the sources'"; fi
+
 exit $bad

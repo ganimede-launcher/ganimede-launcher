@@ -19,6 +19,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
@@ -34,6 +40,7 @@ import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
+import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -79,6 +86,60 @@ public final class NotificationPopupFlow {
     @After public void closeHome() {
         Notifications.noClock();
         if (home != null) home.close();
+    }
+
+    @Test
+    public void aRepostWithTheSameTextShowsTheNewTime() {
+        start(ganimede.seed());
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
+                    app.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        String channel = "issue-291-repost", tag = "same-text-repost";
+        manager.createNotificationChannel(new NotificationChannel(channel, "Repost test", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent first = PendingIntent.getActivity(app, 2910,
+                new Intent().setClassName(app, GanimedeRule.PKG + ".MainActivity"), PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent second = PendingIntent.getActivity(app, 2911,
+                new Intent().setClassName(app, GanimedeRule.PKG + ".SettingsActivity"), PendingIntent.FLAG_IMMUTABLE);
+        long oldTime = 1_800_000_000_000L, newTime = oldTime + 60_000;
+        Notification.Builder builder = new Notification.Builder(app, channel).setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("Repeated message").setContentText("ok").setWhen(oldTime).setContentIntent(first);
+        try {
+            manager.notify(tag, 291, builder.build());
+            StatusBarNotification original = systemRepost(manager, tag, oldTime);
+            NotificationReadIdle.read(original);
+            StatusBarNotification before = NotifService.all().stream().filter(n -> tag.equals(n.getTag())).findFirst().orElseThrow();
+            assertEquals("the original timestamp reached the listener", oldTime, before.getNotification().when);
+            assertEquals("the original tap target reached the listener", first, before.getNotification().contentIntent);
+
+            manager.notify(tag, 291, builder.setWhen(newTime).setContentIntent(second).build());
+            StatusBarNotification repost = systemRepost(manager, tag, newTime);
+            NotificationReadIdle.read(repost);
+            StatusBarNotification after = NotifService.all().stream().filter(n -> tag.equals(n.getTag())).findFirst().orElseThrow();
+            assertEquals("a same-text repost must replace the cached timestamp", newTime, after.getNotification().when);
+            assertEquals("the panel must receive the latest system post time", repost.getPostTime(), after.getPostTime());
+            assertEquals("a same-text repost must replace the cached tap target", second, after.getNotification().contentIntent);
+            View popup = open();
+            onView(withId(R.id.notification_card)).check(matches(isDisplayed()));
+            close(popup);
+        } finally {
+            manager.cancel(tag, 291);
+            manager.deleteNotificationChannel(channel);
+            first.cancel();
+            second.cancel();
+        }
+    }
+
+    /** This wait concerns Android's notification service, outside the app. */
+    private static StatusBarNotification systemRepost(NotificationManager manager, String tag, long when) {
+        StatusBarNotification[] found = new StatusBarNotification[1];
+        Notifications.awaitSystem(() -> "Android did not publish the repost with timestamp " + when, () -> {
+            for (StatusBarNotification note : manager.getActiveNotifications())
+                if (tag.equals(note.getTag()) && note.getNotification().when == when) { found[0] = note; return true; }
+            return false;
+        });
+        return found[0];
     }
 
     @Test

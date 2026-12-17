@@ -304,7 +304,6 @@ final class T {
         it("This phone has no flashlight", "Questo telefono non ha la torcia");
         it("Off", "Disattivato");
         it("Show the Ganimede button", "Mostra il pulsante Ganimede");
-        it("A customisable button", "Un pulsante personalizzabile");
         it("Gestures", "Gesti");
         it("With double or triple tap on, a single tap responds with a slight delay.",
                 "Con doppio o triplo tocco attivi, il tocco singolo risponde con un attimo di ritardo.");
@@ -370,9 +369,6 @@ final class T {
         it("Icon size", "Dimensione icone");
         it("Default size", "Dimensione standard");
         it("Reset to default size?", "Tornare alla dimensione standard?");
-        it("Yes", "Sì");
-        it("No", "No");
-        it("Arrange pages", "Ordina pagine");
         it("App name size (%)", "Dimensione nomi delle app (%)");
         it("Original", "Originale");
         it("Squircle", "Squircle");

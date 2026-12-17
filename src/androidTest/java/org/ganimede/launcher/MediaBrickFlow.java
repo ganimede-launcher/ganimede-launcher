@@ -50,8 +50,8 @@ public final class MediaBrickFlow {
     private CalendarKit calendar;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (media != null) media.close();
         if (calendar != null) calendar.close();
     }
@@ -196,7 +196,7 @@ public final class MediaBrickFlow {
         ViewConditionIdlingResource.await("the preview's media row moved down", preview, v -> WidgetPanelKit.bounds(v).top > before);
         assertEquals("m_media_y moved +4 dp", Y + 4, ganimede.prefs().getInt("m_media_y", 0));
         assertEquals("4 dp scaled (px)", 4 * dp * scale, WidgetPanelKit.bounds(preview).top - before, 1f);
-        settings.close();
+        WidgetPanelKit.destroyForRelaunch(settings);
         settings = null;
 
         home = WidgetPanelKit.launchHome();

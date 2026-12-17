@@ -2,6 +2,7 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onIdle;
 
+import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewTreeObserver;
@@ -83,10 +84,12 @@ final class ViewConditionIdlingResource implements IdlingResource, View.OnAttach
 
     @Override public void onViewAttachedToWindow(View v) { listen(); transitionIfReady(); }
 
-    @Override public void onViewDetachedFromWindow(View v) { transitionIfReady(); }
+    // Posted: Android calls this while the view still says it is attached, and Espresso would look again only 5 s later.
+    @Override public void onViewDetachedFromWindow(View v) { new Handler(Looper.getMainLooper()).post(this::transitionIfReady); }
 
     @Override public void close() {
         onMain(() -> {
+            callback = null; // a detach still posted has no one to tell
             view.removeOnAttachStateChangeListener(this);
             ViewTreeObserver observer = view.getViewTreeObserver();
             if (observer.isAlive()) {

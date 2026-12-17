@@ -13,6 +13,7 @@ import static org.junit.Assert.*;
 import android.app.Activity;
 import android.content.res.Resources;
 import android.util.TypedValue;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -25,6 +26,8 @@ import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+
+import java.util.function.BooleanSupplier;
 
 /** G2 RED: the approved settings page and its consent, using the real rows and saved preferences. */
 @RunWith(AndroidJUnit4.class)
@@ -134,6 +137,34 @@ public final class PhotoEngineFlow {
                 () -> InstrumentationRegistry.getInstrumentation().runOnMainSync(settings::recreate));
         onView(withId(android.R.id.message)).check(doesNotExist());
         assertEquals("recreation grants no consent", "Bing", engine());
+    }
+
+    /**
+     * Issue 278 (S12, user 17/12): another app's window over the consent, on «Attiva» or only on the title and the text,
+     * cannot make it take a tap: photo search stays off and the dialog still asks.
+     */
+    @Test public void theConsentIgnoresTouchesUnderAnOverlay() throws Exception {
+        open("None");
+        pick("Google Lens");
+        confirmation("Google Lens");
+        dropsCoveredTaps(R.id.ask_positive, "«Attiva» of «Attivare la ricerca da foto?»", () -> !"None".equals(engine()));
+    }
+
+    /**
+     * Issue 278 (S12, user 17/12): the consent button {@code id} drops a tap that reached it through another app's window,
+     * the point tapped covered (FLAG_WINDOW_IS_OBSCURED) or only another part of the window (FLAG_WINDOW_IS_PARTIALLY_OBSCURED,
+     * API 29): nothing is given ({@code given} stays false) and the dialog still asks. The message saying another app covers
+     * the screen is a toast, not read (rule 23): which taps are dropped is SafeTest's (Safe.covered).
+     */
+    static void dropsCoveredTaps(int id, String what, BooleanSupplier given) {
+        View button = WidgetPanelKit.captureInDialog(id);
+        String[] covers = {"the point tapped covered (FLAG_WINDOW_IS_OBSCURED)", "only another part of the dialog covered (FLAG_WINDOW_IS_PARTIALLY_OBSCURED)"};
+        int[] flags = {MotionEvent.FLAG_WINDOW_IS_OBSCURED, MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED};
+        for (int i = 0; i < flags.length; i++) {
+            WidgetPanelKit.inFocusedDialog(id).perform(WidgetPanelKit.tapThroughAnotherWindow(flags[i]));
+            assertFalse(what + " took a tap through another app's window, " + covers[i] + ": the consent was given unseen", given.getAsBoolean());
+            assertTrue(what + " closed its dialog on a tap through another app's window, " + covers[i], button.isAttachedToWindow());
+        }
     }
 
     private Activity open(String engine) throws Exception {

@@ -3,7 +3,6 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Permissions;
 import org.ganimede.launcher.core.CalendarKeys;
 import org.ganimede.launcher.core.Choices;
-import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.FolderLook;
 import org.ganimede.launcher.core.FolderOrder;
 import org.ganimede.launcher.core.Inbox;

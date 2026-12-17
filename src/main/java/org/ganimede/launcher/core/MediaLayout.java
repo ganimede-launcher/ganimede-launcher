@@ -106,10 +106,6 @@ public final class MediaLayout {
             float pitch = Math.max(Bricks.TARGET, Math.min(scaled(PITCH), available / Math.max(1, count)));
             return new Music(pitch, Math.min(scaled(ICON), pitch * ICON / PITCH));
         }
-        /** D6: at the 48 dp minimum the apps are wider than the piece: the row scrolls sideways, no app is lost. */
-        public boolean musicScrolls(float available, int count) {
-            return music(available, count).pitch() * count > available + .01f;
-        }
         public int margin() { return Bricks.TEXT_PAD; }
     }
 

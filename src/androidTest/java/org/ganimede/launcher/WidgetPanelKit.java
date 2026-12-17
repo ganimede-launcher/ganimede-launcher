@@ -41,6 +41,7 @@ import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
 import android.view.Choreographer;
+import android.view.InputDevice;
 import android.view.FrameMetrics;
 import android.view.MotionEvent;
 import android.view.View;
@@ -163,7 +164,10 @@ final class WidgetPanelKit implements AutoCloseable {
         awaitHomeFocus();
     }
 
-    /** Fixture teardown before a fresh launch, without ActivityScenario's temporary EmptyActivity. */
+    /**
+     * Fixture teardown, without ActivityScenario's temporary EmptyActivity: with two scenarios open, the second close() may
+     * wait 45 s in silence for an EmptyActivity that never resumes (issue 298).
+     */
     static void destroyForRelaunch(ActivityScenario<Activity> scenario) {
         if (scenario.getState() == Lifecycle.State.DESTROYED) { scenario.close(); return; }
         Activity[] owner = new Activity[1];
@@ -298,6 +302,35 @@ final class WidgetPanelKit implements AutoCloseable {
         return new GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, to, Press.FINGER);
     }
 
+    /** One leg of a drag: where the finger goes (px on screen), and what the view {@code watched} shows before it goes on. */
+    record Leg(float x, float y, String what, View watched, Predicate<View> reached) { }
+
+    /** Down on the view's centre, through each leg waiting for what it brings, then up at the last point: a system drag. */
+    static ViewAction dragThrough(List<Leg> legs) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "drag through " + legs.size() + " points"; }
+            @Override public void perform(UiController ui, View view) {
+                float[] at = GeneralLocation.CENTER.calculateCoordinates(view);
+                MotionEvent down = MotionEvents.sendDown(ui, at, Press.FINGER.describePrecision()).down;
+                assertNotNull("the view received DOWN", down);
+                try {
+                    for (Leg leg : legs) {
+                        float x = at[0], y = at[1];
+                        for (int step = 1; step <= 10; step++) {
+                            at = new float[]{x + (leg.x - x) * step / 10, y + (leg.y - y) * step / 10};
+                            assertTrue("the finger moves", MotionEvents.sendMovement(ui, down, at));
+                        }
+                        ViewConditionIdlingResource.await(ui, leg.what, leg.watched, leg.reached);
+                    }
+                } finally {
+                    MotionEvents.sendUp(ui, down, at);
+                    down.recycle();
+                }
+            }
+        };
+    }
+
     /** Down on the view's centre, moves it by dy pixels, then the system cancels the gesture (a swipe from the edge takes it). */
     static ViewAction dragThenCancel(float dy) {
         return new ViewAction() {
@@ -410,6 +443,47 @@ final class WidgetPanelKit implements AutoCloseable {
         };
     }
 
+    /**
+     * Issue 278 (S12): a tap on the view's centre that reached its window through another app's window, marked as Android
+     * marks it: {@code flag} MotionEvent.FLAG_WINDOW_IS_OBSCURED (the point covered: a blue-light filter, a dimmer, a bubble, a
+     * hostile overlay) or FLAG_WINDOW_IS_PARTIALLY_OBSCURED (API 29: another part of the window covered). Only the system can
+     * draw such a window over the app, so the tap enters at the window's root view, as ViewRootImpl hands an input event in
+     * (the dialog's Window.Callback, then its views), with the mark the system would have set; then as long as a click:
+     * ListView takes its item click after the pressed-state duration (GeneralClickAction waits the same).
+     */
+    static ViewAction tapThroughAnotherWindow(int flag) {
+        return new ViewAction() {
+            @Override public Matcher<View> getConstraints() { return isDisplayed(); }
+            @Override public String getDescription() { return "tap through another app's window, flag " + flag; }
+            @Override public void perform(UiController ui, View view) {
+                int[] at = new int[2];
+                view.getLocationInWindow(at);
+                float x = at[0] + view.getWidth() / 2f, y = at[1] + view.getHeight() / 2f;
+                View window = view.getRootView();
+                long down = SystemClock.uptimeMillis();
+                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                    MotionEvent.PointerProperties finger = new MotionEvent.PointerProperties();
+                    finger.id = 0;
+                    finger.toolType = MotionEvent.TOOL_TYPE_FINGER;
+                    MotionEvent.PointerCoords where = new MotionEvent.PointerCoords();
+                    where.x = x;
+                    where.y = y;
+                    where.pressure = 1;
+                    where.size = 1;
+                    MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[]{finger},
+                            new MotionEvent.PointerCoords[]{where}, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flag);
+                    try {
+                        window.dispatchTouchEvent(e);
+                    } finally {
+                        e.recycle();
+                    }
+                }
+                ui.loopMainThreadForAtLeast(ViewConfiguration.getPressedStateDuration());
+                ui.loopMainThreadUntilIdle();
+            }
+        };
+    }
+
     /** The entry (a row or a cell) of the app, folder or shortcut with this key; with an id (View.NO_ID: any) it must be that kind of entry. */
     static Matcher<View> entry(int id, String key) {
         Matcher<View> keyed = withTagKey(R.id.entry_key, is((Object) key));
@@ -513,6 +587,13 @@ final class WidgetPanelKit implements AutoCloseable {
         ViewConditionIdlingResource.await("button pop-up open", popup,
                 v -> v.hasWindowFocus() && v.getScaleX() == 1 && v.getAlpha() == 1);
         return popup;
+    }
+
+    /** Back on the open folder pop-up, until it has left the window. */
+    static void closePopup() {
+        View popup = capture(R.id.folder_popup);
+        pressBack();
+        ViewConditionIdlingResource.await("folder closed", popup, v -> !v.isAttachedToWindow());
     }
 
     /** The TalkBack action ids the view {@code view} offers. */
@@ -671,42 +752,6 @@ final class WidgetPanelKit implements AutoCloseable {
     static int idNamed(String name) {
         return InstrumentationRegistry.getInstrumentation().getTargetContext().getResources()
                 .getIdentifier(name, "id", GanimedeRule.PKG);
-    }
-
-    /** What the view looks like at the colour it is drawn in: a glyph's stroke, a text's colour, else its middle pixel. */
-    static int mainColour(View view) {
-        Glyph glyph = glyphOf(view);
-        if (glyph != null) return 0xFF000000 | glyphColor(glyph);
-        if (view instanceof android.widget.TextView text) return 0xFF000000 | text.getCurrentTextColor();
-        return 0xFF000000 | render(view).getPixel(view.getWidth() / 2 + RENDER_PAD, view.getHeight() / 2 + RENDER_PAD);
-    }
-
-    /**
-     * The view drawn alone on a transparent bitmap contains a halo: pixels at least 12% opaque whose brightness is 64 or more
-     * levels away from {@code main}'s. That is what keeps a glyph readable on a panel at opacity 0, on any wallpaper.
-     */
-    static boolean hasHalo(View view, int main) {
-        Bitmap bitmap = render(view);
-        for (int y = 0; y < bitmap.getHeight(); y++) for (int x = 0; x < bitmap.getWidth(); x++) {
-            int pixel = bitmap.getPixel(x, y);
-            if (Color.alpha(pixel) >= 32 && Math.abs(luma(pixel) - luma(main)) >= 64) return true;
-        }
-        return false;
-    }
-
-    private static final int RENDER_PAD = 16;
-
-    private static int luma(int c) {
-        return (299 * Color.red(c) + 587 * Color.green(c) + 114 * Color.blue(c)) / 1000;
-    }
-
-    private static Bitmap render(View view) {
-        int pad = RENDER_PAD;
-        Bitmap bitmap = Bitmap.createBitmap(view.getWidth() + 2 * pad, view.getHeight() + 2 * pad, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        canvas.translate(pad, pad);
-        view.draw(canvas);
-        return bitmap;
     }
 
     record Mark(RectF bounds, Paint paint, boolean circle) {}

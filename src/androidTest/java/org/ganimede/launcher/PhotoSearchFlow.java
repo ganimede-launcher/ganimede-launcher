@@ -88,7 +88,7 @@ public final class PhotoSearchFlow {
             assertEquals("icon width 32 dp", dp(view, 32), view.getWidth(), 1);
             assertEquals("icon height 24 dp", dp(view, 24), view.getHeight(), 1);
             assertEquals("accessible name", "Ricerca da foto", String.valueOf(view.getContentDescription()));
-            Rect capsule = bounds(field), icon = bounds(view);
+            Rect capsule = WidgetPanelKit.bounds(field), icon = WidgetPanelKit.bounds(view);
             assertTrue("camera inside the field's capsule", capsule.contains(icon));
             assertEquals("8 dp from right edge", dp(view, 8), capsule.right - icon.right, 1);
             assertEquals("vertically centred", capsule.exactCenterY(), icon.exactCenterY(), 1f);
@@ -412,18 +412,13 @@ public final class PhotoSearchFlow {
         return task[0];
     }
     private static int dp(View view, int value) { return Math.round(view.getResources().getDisplayMetrics().density * value); }
-    private static Rect bounds(View view) {
-        int[] xy = new int[2];
-        view.getLocationOnScreen(xy);
-        return new Rect(xy[0], xy[1], xy[0] + view.getWidth(), xy[1] + view.getHeight());
-    }
     private static void assertTouchArea(View camera) {
         for (View at = camera.getParent() instanceof View v ? v : null; at != null;
              at = at.getParent() instanceof View v ? v : null) {
             TouchDelegate delegate = at.getTouchDelegate();
             if (delegate == null) continue;
             TouchDelegateInfo info = delegate.getTouchDelegateInfo();
-            Rect parent = bounds(at), icon = bounds(camera);
+            Rect parent = WidgetPanelKit.bounds(at), icon = WidgetPanelKit.bounds(camera);
             for (int i = 0; i < info.getRegionCount(); i++) {
                 Region region = info.getRegionAt(i);
                 Rect touch = region.getBounds();

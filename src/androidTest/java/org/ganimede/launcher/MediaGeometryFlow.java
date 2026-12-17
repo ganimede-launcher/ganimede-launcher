@@ -46,8 +46,8 @@ public final class MediaGeometryFlow {
     private MediaKit fallback;
 
     @After public void close() {
-        if (settings != null) settings.close();
-        if (home != null) home.close();
+        if (settings != null) WidgetPanelKit.destroyForRelaunch(settings);
+        if (home != null) WidgetPanelKit.destroyForRelaunch(home);
         if (session != null) session.release();
         if (fallback != null) fallback.close();
     }
