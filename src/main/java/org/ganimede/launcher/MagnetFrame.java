@@ -440,6 +440,7 @@ final class MagnetFrame extends FrameLayout {
 
     /** Whether a part that may lie on the alphabet (Magnets.solid) shows at this point of the screen. */
     boolean passes(float rawX, float rawY) {
+        if (!isShown()) return false; // behind the app list nothing of the Home shows (issue 300)
         int[] at = new int[2];
         for (String id : new String[]{"clock", "line", "event"}) {
             View v = parts.get(id);

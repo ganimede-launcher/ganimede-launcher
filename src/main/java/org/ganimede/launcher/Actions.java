@@ -3,28 +3,24 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.Entry;
 import org.ganimede.launcher.core.Gestures;
 import org.ganimede.launcher.core.Torch;
-import org.ganimede.launcher.core.Target;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.Activity;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.LauncherApps;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Process;
 import android.os.SystemClock;
-import android.os.UserHandle;
 import android.provider.AlarmClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.View;
 import android.widget.Toast;
 
 /**
@@ -72,6 +68,10 @@ final class Actions {
         void showForecast();
         void showWidgets();
         void restyle();
+        /** Opens an app as from the Home (Launcher.launch), growing out of from; false when no such app is listed. */
+        boolean launch(String key, View from);
+        /** Opens a pinned shortcut ("s:pkg|id|name") as from the Home (Launcher.openShortcut). */
+        void openShortcut(String entry, View from);
     }
 
     /** Each flash's real state, as Android reports it (turned on from quick settings too). */
@@ -91,7 +91,7 @@ final class Actions {
         return action;
     }
 
-    static void run(Activity c, Home home, String action) {
+    static void run(Activity c, Home home, String action, View from) {
         if (action == null) return;
         try {
             switch (action) {
@@ -103,7 +103,10 @@ final class Actions {
                 case "agenda": home.showAgenda(); return;
                 case "forecast": home.showForecast(); return;
                 case "shade": if (!LockService.global(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)) expandStatusBar(c, Gestures.Shade.NOTIFICATIONS.panel); return;
-                case "quick_settings": if (!LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)) needsService(c); return;
+                case "quick_settings":
+                    if (!LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+                            && !expandStatusBar(c, Gestures.Shade.QUICK_SETTINGS.panel)) needsService(c);
+                    return;
                 case "screenshot":
                     if (Build.VERSION.SDK_INT < 28 || !LockService.global(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)) needsService(c);
                     return;
@@ -137,15 +140,9 @@ final class Actions {
                 default:
             }
             if (action.startsWith("app:")) {
-                String key = action.substring(4);
-                ComponentName cn = ComponentName.unflattenFromString(Target.component(key));
-                if (cn == null) throw new IllegalArgumentException("bad component");
-                UserHandle user = Apps.userOf(c, key);
-                if (user == null) throw new IllegalStateException("profile gone"); // never open the personal copy instead
-                c.getSystemService(LauncherApps.class).startMainActivity(cn, user, null, null);
+                if (!home.launch(action.substring(4), from)) throw new IllegalStateException("app gone"); // its key names its profile
             } else if (action.startsWith("sc:")) {
-                String[] p = Entry.split(action.substring(3));
-                c.getSystemService(LauncherApps.class).startShortcut(p[0], p[1], null, null, Process.myUserHandle());
+                home.openShortcut("s:" + action.substring(3), from); // gestures store a pinned entry's fields under "sc:"
             } else if (action.startsWith("link:")) {
                 String[] p = action.substring(5).split("\\|", 2);
                 Intent i = p.length > 1 ? Sunflower.intent(p[1]) : null;
@@ -206,13 +203,15 @@ final class Actions {
         }
     }
 
+    /** Pulls a status bar panel through StatusBarManager; false where that is blocked. */
     @SuppressWarnings({"JavaReflectionMemberAccess", "WrongConstant"})
-    static void expandStatusBar(Context c, String panel) {
+    static boolean expandStatusBar(Context c, String panel) {
         try {
             Object sb = c.getSystemService("statusbar");
             Class.forName("android.app.StatusBarManager").getMethod(panel).invoke(sb);
-        } catch (Exception ignored) {
-            // Blocked on some phones.
+            return true;
+        } catch (Exception blocked) { // on some phones
+            return false;
         }
     }
 

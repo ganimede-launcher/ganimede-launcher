@@ -12,8 +12,11 @@ public final class Access {
         return granted ? Step.GRANTED : !rationale && askedBefore ? Step.APP_INFO : Step.ASK;
     }
 
-    /** Only a real refusal counts: a window closed with Back is reported as denied but leaves the rationale off. */
-    public static boolean records(boolean granted, boolean rationaleAfter) {
-        return !granted && rationaleAfter;
+    /**
+     * Only a real refusal counts: a window closed with Back is reported as denied but leaves the rationale off. So does Android
+     * when it no longer asks, with no window at all; the second such answer in a row counts, or the taps would stay dead.
+     */
+    public static boolean records(boolean granted, boolean rationaleAfter, boolean unansweredBefore) {
+        return !granted && (rationaleAfter || unansweredBefore);
     }
 }

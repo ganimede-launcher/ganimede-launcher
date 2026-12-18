@@ -69,6 +69,7 @@ final class Es {
         es("Ganimede settings", "Ajustes de Ganimede");
         es("Pin shortcut", "Fijar acceso directo");
         es("This shortcut can't be opened", "Este acceso directo no se puede abrir");
+        es("Only shortcuts of personal apps can be added", "Solo se pueden añadir accesos directos de apps personales");
         es("This shortcut is no longer available", "Este acceso directo ya no está disponible");
         es("This shortcut is no longer available. Pin it again from its app.", "Este acceso directo ya no está disponible. Fíjalo de nuevo desde su aplicación.");
         es("Tap to set up", "Toca para configurar");

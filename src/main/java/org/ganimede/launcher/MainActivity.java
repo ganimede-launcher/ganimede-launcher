@@ -206,6 +206,12 @@ public class MainActivity extends Activity implements Actions.Home {
     @Override public void showForecast() { screen.outlook.showForecast(); }
     @Override public void showWidgets() { widgetPanel.show(); }
     @Override public void restyle() { refreshAll(); }
+    @Override public boolean launch(String key, View from) {
+        Item it = apps.find(key);
+        if (it != null) launcher.launch(it, from);
+        return it != null;
+    }
+    @Override public void openShortcut(String entry, View from) { launcher.openShortcut(entry, from); }
 
     // ---------------------------------------------------------------- building the screen
 
@@ -777,7 +783,7 @@ public class MainActivity extends Activity implements Actions.Home {
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (req == BREAK_PERMISSION && res.length > 0 && res[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)
             ui.toast(ui.tr("Break reminders need the notification permission"));
-        else screen.outlook.onPermissionResult(req);
+        else screen.outlook.onPermissionResult(req, perms, res);
     }
 
     void quickLock() {
@@ -787,8 +793,9 @@ public class MainActivity extends Activity implements Actions.Home {
     }
 
     void expandShade(Gestures.Shade shade) {
-        // Quick settings as the "quick_settings" action, through the accessibility service first; notifications as today.
-        if (shade != Gestures.Shade.QUICK_SETTINGS || !LockService.global(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS))
+        // As the button's actions: the accessibility service first (the public API), then StatusBarManager (issue 290 D2).
+        if (!LockService.global(shade == Gestures.Shade.QUICK_SETTINGS
+                ? AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS : AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
             Actions.expandStatusBar(this, shade.panel);
     }
 

@@ -69,6 +69,7 @@ final class Pt {
         pt("Ganimede settings", "Configurações do Ganimede");
         pt("Pin shortcut", "Fixar atalho");
         pt("This shortcut can't be opened", "Não é possível abrir este atalho");
+        pt("Only shortcuts of personal apps can be added", "Só é possível adicionar atalhos de apps pessoais");
         pt("This shortcut is no longer available", "Este atalho não está mais disponível");
         pt("This shortcut is no longer available. Pin it again from its app.", "Este atalho não está mais disponível. Fixe-o de novo pelo app dele.");
         pt("Tap to set up", "Toque para configurar");

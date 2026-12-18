@@ -11,7 +11,6 @@ import android.graphics.drawable.InsetDrawable;
 import android.os.Handler;
 import android.view.DragEvent;
 import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -99,18 +98,16 @@ final class DragDrop {
     }
 
     private void start(View v, String entry, String from) {
-        if (ui.haptics()) v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         bar.setVisibility(View.VISIBLE); // before the drag starts, so its targets hear about it
         if (v.startDragAndDrop(ClipData.newPlainText("ganimede", entry), new View.DragShadowBuilder(v), new Drag(entry, from), 0)) v.setAlpha(0.25f);
         else bar.setVisibility(View.GONE); // the system refused: no drag will end to hide it
     }
 
     /**
-     * What a long-press on an entry does, here and in a folder's pop-up (FolderDrag): a tick, its menu, and (when a finger
-     * is down to drag with) the pages and the list doesn't scroll away with it.
+     * What a long-press on an entry does, here and in a folder's pop-up (FolderDrag): its menu, and (when a finger is down
+     * to drag with) the pages and the list doesn't scroll away with it. The one tick is the view's own (Ui.onLongPress).
      */
-    static void longPressed(Ui ui, View x, Runnable openMenu, boolean fingerDown) {
-        if (ui.haptics()) x.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    static void longPressed(View x, Runnable openMenu, boolean fingerDown) {
         openMenu.run();
         if (fingerDown) x.getParent().requestDisallowInterceptTouchEvent(true);
     }
@@ -119,7 +116,7 @@ final class DragDrop {
     private boolean[] arm(View v, Runnable openMenu) {
         boolean[] armed = new boolean[1];
         ui.onLongPress(v, x -> {
-            longPressed(ui, x, openMenu, true);
+            longPressed(x, openMenu, true);
             armed[0] = true;
             return true;
         });

@@ -86,6 +86,11 @@ public class PinActivity extends Activity {
 
     private void askShortcut(SharedPreferences p, LauncherApps.PinItemRequest req) {
         ShortcutInfo si = req.getShortcutInfo();
+        if (si != null && !android.os.Process.myUserHandle().equals(si.getUserHandle())) { // an "s:" entry opens in the device user's profile (issue 289 C2)
+            Ui.toast(this, T.t(this, "Only shortcuts of personal apps can be added"), Toast.LENGTH_SHORT);
+            finish();
+            return;
+        }
         String app = si == null || si.getPackage() == null ? null : appLabel(si.getPackage(), si.getUserHandle());
         CharSequence shortLabel = si == null ? null : si.getShortLabel();
         String entry = app == null ? null : Safe.shortcutEntry(si.getPackage(), si.getId(), shortLabel == null ? null : shortLabel.toString());

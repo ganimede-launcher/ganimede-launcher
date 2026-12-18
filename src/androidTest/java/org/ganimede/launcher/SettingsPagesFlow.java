@@ -629,6 +629,24 @@ public final class SettingsPagesFlow {
         back();
     }
 
+    /**
+     * Issue 290 D6: the calendar's row in Privacy e permessi has the name the missing-permissions summary gives it
+     * (Permissions.CALENDAR, «Accesso al calendario»), so the user finds the row the summary names. Today «Calendario».
+     */
+    @Test
+    public void theCalendarRowHasTheSummarysName() throws Exception {
+        settings(ganimede.seed());
+        open(withId(R.id.settings_privacy), withId(R.id.settings_permission_calendar));
+        onView(withId(R.id.settings_permission_calendar)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            String name = T.t(row.getContext(), org.ganimede.launcher.core.Permissions.CALENDAR);
+            List<String> texts = new ArrayList<>();
+            for (TextView t : WidgetPanelKit.descendants(row, TextView.class)) texts.add(t.getText().toString());
+            assertTrue("the calendar row is named «" + name + "»: " + texts, texts.contains(name));
+        });
+        back();
+    }
+
     /** Issue 207, spec point 3: the green "system app" dot in Permissions is for a privileged install only; the CI one is normal. */
     @Test
     public void privacyHasNoPrivilegedDotOnANormalInstall() throws Exception {
@@ -940,7 +958,7 @@ public final class SettingsPagesFlow {
     }
 
     /** The settings home is showing: its Customize row, scrolled to (at Android's 200 % font it starts below the screen), displayed. */
-    private static void onHome() {
+    static void onHome() {
         onView(withId(R.id.settings_customize)).perform(Pictures.centred()).check(matches(isDisplayed()));
     }
 

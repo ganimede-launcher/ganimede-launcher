@@ -96,6 +96,7 @@
     <item type="id" name="menu_sheet" />
     <item type="id" name="menu_add_widget" />
     <item type="id" name="menu_remove_from_folder" />
+    <item type="id" name="menu_pin_shortcut" />
     <item type="id" name="menu_remove_widget" />
     <!-- issue 237: a folder widget's menu, "Move to…" and its destinations (a folder's row in "Add to pop-up folder…" too), the
          panel's command and TalkBack action, the empty pop-up's text -->

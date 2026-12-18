@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.action.GeneralLocation;
 import androidx.test.espresso.action.GeneralSwipeAction;
 import androidx.test.espresso.action.Press;
@@ -188,6 +189,66 @@ public final class FabFlow {
             ViewConditionIdlingResource.await("the button drawn again", button, v -> !v.isLayoutRequested());
             assertEquals("and draws the button back where it was", before, WidgetPanelKit.bounds(button));
         }
+    }
+
+    /**
+     * Issue 289 C1: an app the button's tap opens goes the Home's way (Launcher.launch): its launch is counted ("use:<key>",
+     * the smart order and suggestions), as from a favourite. Today Actions.run starts it straight through LauncherApps.
+     */
+    @Test
+    public void anAppOpenedFromTheButtonCountsItsUse() throws InterruptedException {
+        String uses = "use:" + FolderPopupFlow.FIXTURE;
+        ganimede.seed().putString("fab_tap", "app:" + FolderPopupFlow.FIXTURE).commit();
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            laidOut();
+            assertEquals("fixture: Fixture never opened", 0, ganimede.live().getInt(uses, 0));
+            onView(withId(R.id.ganimede_button)).perform(click());
+            assertEquals("the app the button opened is counted once, as from the Home", 1, ganimede.live().getInt(uses, 0));
+            ganimede.pressHome();
+        }
+    }
+
+    /** Issue 288 B3: with "Vibrazione al tocco" off, the button's long press gives no tick (Ui.onLongPress); today it does. */
+    @Test
+    public void theButtonsLongPressFollowsTheHapticsSetting() {
+        ganimede.seed().putBoolean("haptics", false).commit();
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            laidOut();
+            assertFalse("haptics off: the button's long press must not tick", buttonTicks());
+        }
+    }
+
+    /**
+     * Issue 288 B3: «Vibrazione al tocco» turned off in Settings while the Home lives; back on the Home, the button's long
+     * press gives no tick. QuickButton arms it once, when MainActivity builds it (Ui.onLongPress), and the Home back from
+     * Settings keeps that button: today it still ticks.
+     */
+    @Test
+    public void theButtonsLongPressFollowsTheHapticsSettingChangedInSettings() throws InterruptedException {
+        ganimede.seed().commit(); // haptics on, the default
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            laidOut();
+            assertTrue("fixture: haptics on, the button's long press ticks", buttonTicks());
+            ganimede.openSettings();
+            IconsCardFlow.tap(withId(R.id.settings_gestures));
+            ganimede.changes("haptics", false, () -> IconsCardFlow.tap(SettingsPress.toggle("haptics")));
+            pressBack(); // the Gestures page: the settings home again
+            SettingsPagesFlow.onHome();
+            ganimede.awaitResumed(ganimede.mainClass(), Espresso::pressBackUnconditionally); // Settings closed: the Home
+            WidgetPanelKit.awaitHomeFocus();
+            laidOut();
+            assertFalse("haptics turned off in Settings: back on the Home, the button's long press must not tick", buttonTicks());
+        }
+    }
+
+    /** Whether the Ganimede button's long press ticks: its view's haptic feedback, which Ui.onLongPress arms. */
+    private static boolean buttonTicks() {
+        boolean[] ticks = new boolean[1];
+        onView(withId(R.id.ganimede_button)).check((view, missing) -> {
+            if (missing != null) throw missing;
+            ticks[0] = view.isHapticFeedbackEnabled();
+        });
+        return ticks[0];
     }
 
     /** No favourites, events or player: the left column is free under the clock and the line. */

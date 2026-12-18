@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import org.ganimede.launcher.core.Access;
 import org.ganimede.launcher.core.BadgeLook;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.UiPalette;
@@ -16,6 +17,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Outline;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
@@ -37,6 +39,7 @@ import android.widget.Toast;
 final class Ui {
     final Activity a;
     final SharedPreferences prefs;
+    private String unanswered; // the permission last denied without a rationale: closed with Back, or never asked (answered)
     int fg = Colors.WHITE, accent = Colors.ACCENT;
     Typeface face = Typeface.SANS_SERIF;
     IconLook look = IconLook.of(null, null, null, null);
@@ -308,6 +311,32 @@ final class Ui {
 
     /** A message with more to read. */
     void toastLong(String s) { toast(a, s, Toast.LENGTH_LONG); }
+
+    /** Asks Android for a runtime permission, unless it is granted or Android has stopped asking: then App info. */
+    void ask(String perm, int request) {
+        switch (Access.next(a.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED, a.shouldShowRequestPermissionRationale(perm),
+                prefs.getBoolean("asked:" + perm, false))) {
+            case GRANTED -> { }
+            case APP_INFO -> { // Android stops asking after two refusals
+                toast(tr("Allow it in App info → Permissions"));
+                appInfo(a);
+            }
+            case ASK -> a.requestPermissions(new String[]{perm}, request);
+        }
+    }
+
+    /**
+     * The answer to a permission window (Access.records). Denied with no rationale, Android may have shown no window: a message
+     * says where to allow it, so no tap is without an answer.
+     */
+    void answered(String[] asked, int[] results) {
+        for (int i = 0; i < asked.length; i++) {
+            boolean granted = results[i] == PackageManager.PERMISSION_GRANTED, rationale = a.shouldShowRequestPermissionRationale(asked[i]);
+            if (Access.records(granted, rationale, asked[i].equals(unanswered))) prefs.edit().putBoolean("asked:" + asked[i], true).apply();
+            unanswered = granted || rationale ? null : asked[i];
+            if (unanswered != null) toast(tr("Allow it in App info → Permissions"));
+        }
+    }
 
     /** Whether Ganimede's notification listener is switched on in Android. */
     static boolean notifAllowed(Context c) {

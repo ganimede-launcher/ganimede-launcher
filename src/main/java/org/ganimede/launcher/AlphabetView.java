@@ -33,12 +33,12 @@ public class AlphabetView extends View {
     private float touchY = -1, lastY = -1, lastX = -1;
     private int picked = -1;
     Listener listener;
-    Runnable onDoubleTap;
+    /** Quick Lock's double tap: the letters' touches go to the Home's empty-space detector (issue 288 B1). */
+    java.util.function.Consumer<MotionEvent> taps;
     int accent = Colors.ACCENT, color = 0xFFFFFFFF;
     boolean haptics = true, showLetters = true;
     /** Theme: letter size in sp (16 by default), distance of the column from the screen edge in dp. */
     float sizeSp = 12;
-    private long lastTap;
     boolean oppositeEdgeDrag;
     private float progress; // 0..1, the wave grows in on touch and shrinks back on release
     private final android.animation.ValueAnimator grow = android.animation.ValueAnimator.ofFloat(0, 1);
@@ -189,18 +189,11 @@ public class AlphabetView extends View {
         }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                boolean onLetters = inColumn(e.getX());
-                if (!onLetters && !oppositeEdgeDrag) return false;
+                if (!inColumn(e.getX()) && !oppositeEdgeDrag) return false;
                 getParent().requestDisallowInterceptTouchEvent(true);
-                // Double-tap the alphabet: Quick Lock (the system double-tap window).
-                if (onLetters && e.getEventTime() - lastTap < ViewConfiguration.getDoubleTapTimeout() && onDoubleTap != null) {
-                    lastTap = 0;
-                    onDoubleTap.run();
-                    return true;
-                }
-                if (onLetters) lastTap = e.getEventTime();
                 // fall through
             case MotionEvent.ACTION_MOVE:
+                if (taps != null) taps.accept(e);
                 touchY = lastY = e.getY();
                 lastX = e.getX();
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { grow.cancel(); grow.setFloatValues(progress, 1); grow.start(); }
@@ -214,6 +207,7 @@ public class AlphabetView extends View {
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                if (taps != null) taps.accept(e);
                 touchY = -1;
                 picked = -1;
                 grow.cancel();

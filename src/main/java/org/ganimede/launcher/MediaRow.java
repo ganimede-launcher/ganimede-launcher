@@ -235,7 +235,7 @@ final class MediaRow extends FrameLayout {
                 if (playing(state)) controller.getTransportControls().pause();
                 else controller.getTransportControls().play();
             });
-            square.setOnLongClickListener(v -> { // D9: the app that plays, from its cover
+            new Ui((android.app.Activity) getContext(), p).onLongPress(square, v -> { // D9: the app that plays, from its cover
                 Intent i = getContext().getPackageManager().getLaunchIntentForPackage(m.getPackageName());
                 if (i != null) open.accept(i);
                 return i != null;

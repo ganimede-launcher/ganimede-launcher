@@ -178,7 +178,7 @@ public final class AlphabetJumpFlow {
     }
 
     /** The full A-Z list, opened as the existing flows do (the Home's accessibility action), laid out. */
-    private static ListView openList() {
+    static ListView openList() {
         FolderOutsideFavouritesFlow.openFullList();
         ViewConditionIdlingResource.await("the alphabet shows its letters over the list", WidgetPanelKit.capture(R.id.home_alphabet),
                 v -> v.isShown() && ((AlphabetView) v).count() > 2);
@@ -243,7 +243,7 @@ public final class AlphabetJumpFlow {
     }
 
     /** One step of a touch, with Espresso's injection, as its own ViewAction: a finger held between two of them stays down. */
-    private static ViewAction finger(String description, Consumer<UiController> step) {
+    static ViewAction finger(String description, Consumer<UiController> step) {
         return new ViewAction() {
             @Override public Matcher<View> getConstraints() { return isDisplayed(); }
             @Override public String getDescription() { return description; }
@@ -255,7 +255,7 @@ public final class AlphabetJumpFlow {
      * Screen point of the alphabet's row i (0 is the star): its centre, in the letters' column by the end edge. The row
      * step is Wave.geometry's for the view's rows, size and height, as AlphabetView maps a finger (Wave.index); top() is its own.
      */
-    private static float[] letterPoint(AlphabetView alphabet, int i) {
+    static float[] letterPoint(AlphabetView alphabet, int i) {
         int[] at = new int[2];
         alphabet.getLocationOnScreen(at);
         DisplayMetrics m = alphabet.getResources().getDisplayMetrics();

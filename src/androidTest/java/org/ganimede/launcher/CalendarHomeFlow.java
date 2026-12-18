@@ -22,9 +22,14 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.BroadcastReceiver;
 import android.content.ContentUris;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.provider.CalendarContract;
@@ -45,6 +50,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import org.ganimede.launcher.core.Bricks;
 import org.ganimede.launcher.core.Colors;
 import org.ganimede.launcher.core.EventList;
+import org.hamcrest.Matcher;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -55,6 +61,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.TimeZone;
 
 /**
  * Issue 111, Home: the calendar section shows the next three events at most, never scrolls, and a tap on it opens the agenda
@@ -186,19 +193,94 @@ public final class CalendarHomeFlow {
         View dialog = WidgetPanelKit.captureInDialog(R.id.ask_positive).getRootView();
         List<View> agenda = WidgetPanelKit.descendantsWithId(dialog, R.id.agenda_event_row);
         assertEquals("the agenda lists both events, one row each", 2, agenda.size());
+        // The first child is the day heading; the next is that day's first event.
+        Intent opened = opened(allOf(withId(R.id.agenda_event_row), withParentIndex(1)));
+        assertEquals("the row opens its event", Intent.ACTION_VIEW, opened.getAction());
+        assertEquals("the first row is the first event", ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, ids[0]),
+                opened.getData());
+    }
+
+    /**
+     * Issue 289 C5: a repeated event opens on the occurrence the agenda shows, not the first of its series: ACTION_VIEW on the
+     * event with CalendarContract's EXTRA_EVENT_BEGIN_TIME and EXTRA_EVENT_END_TIME of that occurrence. A daily event begun
+     * yesterday: its only coming occurrence is today's, a day after its first. Today the extras are missing.
+     */
+    @Test public void aRepeatedEventOpensOnTheOccurrenceShown() {
+        long day = 24 * 60 * 60_000L, minute = 60_000L;
+        long first = System.currentTimeMillis() + 60 * minute - day;
+        calendar.daily("Test event 1", first, 30, 2);
+        long begin = first + day, end = begin + 30 * minute;
+        open();
+        Intent opened = openedFromTheAgenda();
+        assertEquals("the occurrence's begin", begin, opened.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1));
+        assertEquals("the occurrence's end", end, opened.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1));
+    }
+
+    /**
+     * Issue 289 C5, an all-day event: it opens with the provider's own Instances.BEGIN and END, the UTC midnights the calendar
+     * app reads an all-day occurrence by, not the phone's midnights the agenda places it at (Wx.allDayToLocal). The phone in
+     * Rome, east of UTC: its midnight is 23:00 UTC of the day before, which is what the extras say today.
+     */
+    @Test public void anAllDayEventOpensOnTheProvidersDay() {
+        long day = 24 * 60 * 60_000L, begin = (System.currentTimeMillis() / day + 1) * day; // tomorrow's UTC midnight
+        String zone = TimeZone.getDefault().getID(), auto = Shell.putSetting("global", "auto_time_zone", "0"); // a zone picked by hand
+        try {
+            inZone("Europe/Rome");
+            calendar.allDay("Test event 1", begin);
+            open();
+            Intent opened = openedFromTheAgenda();
+            assertEquals("the all-day event's begin: the provider's, its date's UTC midnight", begin,
+                    opened.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1));
+            assertEquals("the all-day event's end: the provider's, the next UTC midnight", begin + day,
+                    opened.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1));
+        } finally {
+            inZone(zone);
+            Shell.restoreSetting("global", "auto_time_zone", auto);
+        }
+    }
+
+    /** Opens the agenda from the Home's section and taps its one event: the ACTION_VIEW it starts. */
+    private static Intent openedFromTheAgenda() {
+        onView(withId(R.id.home_event_list)).perform(click());
+        WidgetPanelKit.captureInDialog(R.id.ask_positive);
+        return opened(withId(R.id.agenda_event_row));
+    }
+
+    /** Taps that row of the agenda's dialog: the ACTION_VIEW it starts, caught before anything opens. */
+    private static Intent opened(Matcher<View> row) {
         Opened opened = Opened.view();
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         instrumentation.addMonitor(opened);
         try {
-            // The first child is the day heading; the next is that day's first event.
-            onView(allOf(withId(R.id.agenda_event_row), withParentIndex(1))).inRoot(isDialog()).perform(click());
+            onView(row).inRoot(isDialog()).perform(click());
         } finally {
             instrumentation.removeMonitor(opened);
         }
-        assertNotNull("tapping the first row opened nothing", opened.intent);
-        assertEquals("the row opens its event", Intent.ACTION_VIEW, opened.intent.getAction());
-        assertEquals("the first row is the first event", ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, ids[0]),
-                opened.intent.getData());
+        assertNotNull("tapping the row opened nothing", opened.intent);
+        return opened.intent;
+    }
+
+    /** Puts the phone in that time zone (Android's, as Settings set it) and waits for this process, the app's, to have it. */
+    private static void inZone(String zone) {
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GanimedeRule.change("the app in the time zone " + zone, () -> TimeZone.getDefault().getID().equals(zone), wake -> {
+            BroadcastReceiver heard = new BroadcastReceiver() {
+                @Override public void onReceive(Context c, Intent i) {
+                    TimeZone.setDefault(null); // what Android's own update does in every process (ActivityThread.updateTimeZone), whichever comes first
+                    wake.run();
+                }
+            };
+            app.registerReceiver(heard, new IntentFilter(Intent.ACTION_TIMEZONE_CHANGED)); // a protected broadcast: no export flag
+            return () -> app.unregisterReceiver(heard);
+        }, () -> {
+            UiAutomation ui = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+            ui.adoptShellPermissionIdentity("android.permission.SET_TIME_ZONE");
+            try {
+                app.getSystemService(AlarmManager.class).setTimeZone(zone);
+            } finally {
+                ui.dropShellPermissionIdentity();
+            }
+        });
     }
 
     /**

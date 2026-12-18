@@ -90,6 +90,42 @@ final class CalendarKit implements AutoCloseable {
         return id[0];
     }
 
+    /** An event repeated every day {@code times} times, its first at {@code start} (ms) lasting {@code minutes}: its id. */
+    long daily(String title, long start, long minutes, int times) {
+        long[] id = new long[1];
+        asShell(() -> {
+            ContentValues v = new ContentValues();
+            v.put(CalendarContract.Events.CALENDAR_ID, calendar);
+            v.put(CalendarContract.Events.TITLE, title);
+            v.put(CalendarContract.Events.DTSTART, start);
+            v.put(CalendarContract.Events.DURATION, "P" + minutes * 60 + "S");
+            v.put(CalendarContract.Events.RRULE, "FREQ=DAILY;COUNT=" + times);
+            v.put(CalendarContract.Events.EVENT_TIMEZONE, "UTC");
+            Uri made = resolver.insert(CalendarContract.Events.CONTENT_URI, v);
+            assertTrue("the calendar provider refused " + title, made != null);
+            id[0] = ContentUris.parseId(made);
+        });
+        return id[0];
+    }
+
+    /** An all-day event on the UTC date that starts at {@code utcMidnight}, as calendars store one (ALL_DAY, UTC): its id. */
+    long allDay(String title, long utcMidnight) {
+        long[] id = new long[1];
+        asShell(() -> {
+            ContentValues v = new ContentValues();
+            v.put(CalendarContract.Events.CALENDAR_ID, calendar);
+            v.put(CalendarContract.Events.TITLE, title);
+            v.put(CalendarContract.Events.ALL_DAY, 1);
+            v.put(CalendarContract.Events.DTSTART, utcMidnight);
+            v.put(CalendarContract.Events.DTEND, utcMidnight + 24 * 60 * MINUTE);
+            v.put(CalendarContract.Events.EVENT_TIMEZONE, "UTC");
+            Uri made = resolver.insert(CalendarContract.Events.CONTENT_URI, v);
+            assertTrue("the calendar provider refused " + title, made != null);
+            id[0] = ContentUris.parseId(made);
+        });
+        return id[0];
+    }
+
     /** n events an hour apart from an hour from now, 30 minutes each, titled "Test event 1".."Test event n": their ids. */
     long[] events(int n) {
         long[] ids = new long[n];

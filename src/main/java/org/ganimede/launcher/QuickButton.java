@@ -34,12 +34,12 @@ final class QuickButton {
 
     QuickButton(Ui ui, Handler handler, Actions.Home home) {
         this.ui = ui;
+        view = new View(ui.a);
         fire = () -> {
             int n = Gestures.action(taps);
             taps = 0;
-            Actions.run(ui.a, home, ui.prefs.getString(Actions.GESTURES[n], Actions.DEFAULTS[n]));
+            Actions.run(ui.a, home, ui.prefs.getString(Actions.GESTURES[n], Actions.DEFAULTS[n]), view);
         };
-        view = new View(ui.a);
         view.setId(R.id.ganimede_button);
         view.setClipToOutline(true);
         view.setOutlineProvider(Ui.OVAL);
@@ -50,8 +50,8 @@ final class QuickButton {
             if (Gestures.firesNow(taps, multi)) fire.run(); // nothing waits for more taps: answer at once
             else handler.postDelayed(fire, ViewConfiguration.getDoubleTapTimeout());
         });
-        view.setOnLongClickListener(v -> {
-            Actions.run(ui.a, home, ui.prefs.getString("fab_long", Actions.DEFAULTS[3]));
+        ui.onLongPress(view, v -> {
+            Actions.run(ui.a, home, ui.prefs.getString("fab_long", Actions.DEFAULTS[3]), view);
             return true;
         });
         float slop = ui.slop();
@@ -113,6 +113,7 @@ final class QuickButton {
     /** The chosen icon, the saved size and place. */
     void style(boolean homeShown) {
         paint(view, ui.prefs);
+        view.setHapticFeedbackEnabled(ui.haptics()); // the setting may have changed since the long-press was armed (Ui.onLongPress)
         view.setElevation(ui.dp(6));
         show(homeShown);
         if (view.getParent() instanceof MagnetFrame home) home.moveButton(); // a setting written before the Home is built

@@ -133,6 +133,7 @@ final class T {
         it("Ganimede settings", "Impostazioni Ganimede");
         it("Pin shortcut", "Fissa scorciatoia");
         it("This shortcut can't be opened", "Questa scorciatoia non si può aprire");
+        it("Only shortcuts of personal apps can be added", "Si possono aggiungere solo scorciatoie di app personali");
         it("This shortcut is no longer available", "Questa scorciatoia non è più disponibile");
         it("This shortcut is no longer available. Pin it again from its app.", "Questa scorciatoia non è più disponibile. Fissala di nuovo dalla sua app.");
         it("Tap to set up", "Tocca per configurare");

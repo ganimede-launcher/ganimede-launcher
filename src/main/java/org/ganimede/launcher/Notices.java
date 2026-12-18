@@ -330,7 +330,7 @@ final class Notices {
                 addLinkButtons(text, body, p);
             }
             card.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
-            card.setOnLongClickListener(v -> { showOne(s, it, appName, t, dlg[0], card); return true; });
+            ui.onLongPress(card, v -> { showOne(s, it, appName, t, dlg[0], card); return true; });
             // The text and its scroll box take touches too: a tap or a long-press anywhere on the card does the same.
             passTouches(text, card);
             voice.addRows(s, text, p); // after passTouches: the players keep their own touches
@@ -544,6 +544,8 @@ final class Notices {
             } else {
                 pi.send();
             }
+            // As the system shade does: an auto-cancel notification goes once opened (issue 289 C3)
+            if ((sbn.getNotification().flags & Notification.FLAG_AUTO_CANCEL) != 0) NotifService.dismiss(sbn.getKey());
         } catch (PendingIntent.CanceledException e) {
             if (it != null) launch.accept(it, root);
         }
@@ -625,6 +627,7 @@ final class Notices {
         if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) passTouches(((ViewGroup) v).getChildAt(i), card);
         if (v.hasOnClickListeners()) return; // "Open link" keeps its own job
         v.setOnLongClickListener(x -> card.performLongClick());
+        v.setHapticFeedbackEnabled(false); // the card's long-press gives the one tick, as the setting says (Ui.onLongPress)
         if (v instanceof TextView || v instanceof ScrollView) v.setOnClickListener(x -> card.performClick());
     }
 
@@ -746,7 +749,7 @@ final class Notices {
         void throwAway() {
             if (dismiss == null) return;
             float side = getTranslationX() == 0 ? 1 : Math.signum(getTranslationX());
-            if (ui.haptics()) performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+            if (ui.haptics()) performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY);
             Anim.to(this, Morph.SNAP_MS).translationX(side * Math.max(1, getWidth())).alpha(0).withEndAction(dismiss).start();
         }
     }

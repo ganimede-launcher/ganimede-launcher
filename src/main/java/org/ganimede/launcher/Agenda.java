@@ -24,6 +24,8 @@ import java.util.Set;
 final class Agenda {
     static final class Event {
         long id, begin, end;
+        /** The provider's own Instances.BEGIN and END (an all-day event's UTC midnights): what the calendar app opens it by. */
+        long providerBegin, providerEnd;
         boolean allDay;
         int color;
         String title, where;
@@ -87,8 +89,8 @@ final class Agenda {
                 if (skip.contains(k.getLong(7))) continue;
                 Event e = new Event();
                 e.id = k.getLong(0);
-                e.begin = k.getLong(1);
-                e.end = k.getLong(2);
+                e.begin = e.providerBegin = k.getLong(1);
+                e.end = e.providerEnd = k.getLong(2);
                 e.allDay = k.getInt(3) == 1;
                 if (e.allDay) { e.begin = Wx.allDayToLocal(e.begin); e.end = Wx.allDayToLocal(e.end); } // stored at UTC midnight
                 e.color = k.getInt(4) | 0xFF000000;

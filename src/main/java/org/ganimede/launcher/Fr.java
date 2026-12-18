@@ -69,6 +69,7 @@ final class Fr {
         fr("Ganimede settings", "Paramètres de Ganimede");
         fr("Pin shortcut", "Épingler le raccourci");
         fr("This shortcut can't be opened", "Ce raccourci ne peut pas être ouvert");
+        fr("Only shortcuts of personal apps can be added", "Seuls les raccourcis d'applis personnelles peuvent être ajoutés");
         fr("This shortcut is no longer available", "Ce raccourci n'est plus disponible");
         fr("This shortcut is no longer available. Pin it again from its app.", "Ce raccourci n'est plus disponible. Épinglez-le à nouveau depuis son appli.");
         fr("Tap to set up", "Touchez pour configurer");

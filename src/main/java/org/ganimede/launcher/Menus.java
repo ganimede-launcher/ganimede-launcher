@@ -166,7 +166,8 @@ final class Menus {
                     }
                 }));
             }
-            rows.add(item("pin", ui.tr("Pin a shortcut to favourites…"), () -> {
+            // A pinned "s:" entry opens in the device user's profile: only its apps offer one (issue 289 C2)
+            if (it.info.getUser().equals(android.os.Process.myUserHandle())) rows.add(item(R.id.menu_pin_shortcut, "pin", ui.tr("Pin a shortcut to favourites…"), () -> {
                 String[] names = new String[scs.size()];
                 for (int i = 0; i < names.length; i++) names[i] = shortcutName(scs.get(i));
                 ui.ask().setTitle(ui.tr("Pin shortcut"))

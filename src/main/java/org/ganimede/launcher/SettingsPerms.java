@@ -14,7 +14,6 @@ import android.provider.Settings;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.LinearLayout;
 
-import org.ganimede.launcher.core.Access;
 import org.ganimede.launcher.core.Permissions;
 
 import java.util.ArrayList;
@@ -167,26 +166,7 @@ final class SettingsPerms {
 
     void fixLock() { explain(Kind.LOCK, null); }
 
-    void ask(String perm) {
-        Access.Step step = Access.next(granted(perm), kit.activity().shouldShowRequestPermissionRationale(perm), kit.prefs().getBoolean("asked:" + perm, false));
-        if (step == Access.Step.GRANTED) return;
-        if (step == Access.Step.APP_INFO) {
-            // Android stops asking after two refusals: send the person to App info instead.
-            kit.ui.toast(kit.ui.tr("Allow it in App info → Permissions"));
-            Ui.appInfo(kit.activity());
-            return;
-        }
-        kit.activity().requestPermissions(new String[]{perm}, REQ_PERM);
-    }
+    void ask(String perm) { kit.ui.ask(perm, REQ_PERM); }
 
-    /**
-     * The answer to a permission window. Only a real refusal counts toward "stop asking": it leaves the rationale on, whereas
-     * a window closed with Back (Android 11+) is reported as denied but changes nothing, so the next tap asks again.
-     * Accepted limit: a first answer that is already a permanent denial is not recorded, so one more tap asks (and is refused at once) before App info.
-     */
-    void result(String[] asked, int[] results) {
-        for (int i = 0; i < asked.length; i++)
-            if (Access.records(results[i] == PackageManager.PERMISSION_GRANTED, kit.activity().shouldShowRequestPermissionRationale(asked[i])))
-                kit.save("asked:" + asked[i], true);
-    }
+    void result(String[] asked, int[] results) { kit.ui.answered(asked, results); }
 }

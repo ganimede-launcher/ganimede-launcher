@@ -680,7 +680,7 @@ final class SettingsPages {
         LinearLayout c = kit.card("Permissions");
         perms.homeRow(c, "Use Ganimede as default Home app");
         perms.notifRow(c, "Dots, previews, media player and summary");
-        kit.perm(c, perms.granted(Manifest.permission.READ_CALENDAR), kit.ui.tr("Calendar"), kit.ui.tr("Agenda and next event"),
+        kit.perm(c, perms.granted(Manifest.permission.READ_CALENDAR), kit.ui.tr(Permissions.CALENDAR), kit.ui.tr("Agenda and next event"),
                 () -> perms.ask(Manifest.permission.READ_CALENDAR)).setId(R.id.settings_permission_calendar);
         kit.perm(c, perms.granted(Manifest.permission.READ_CONTACTS), kit.ui.tr(Permissions.CONTACTS), kit.ui.tr("Find contacts in search"),
                 () -> perms.ask(Manifest.permission.READ_CONTACTS)).setId(R.id.settings_permission_contacts);

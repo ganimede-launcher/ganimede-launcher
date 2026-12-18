@@ -40,7 +40,7 @@ final class HomeScreen {
     AlphabetView alpha;
     GestureDetector gestures;
     Outlook outlook;
-    /** Quick Lock's double tap on the Home's empty space, fed in screen coordinates: one double tap may span two views. */
+    /** Quick Lock's double tap on the Home's empty space and letters, fed in screen coordinates: one double tap may span two views. */
     private final GestureDetector emptyTaps;
     private final float[] down = new float[2];
 
@@ -164,7 +164,7 @@ final class HomeScreen {
         home.alpha = alpha;
         alpha.passTo = home;
         alpha.listener = activity::onLetter;
-        alpha.onDoubleTap = activity::quickLock;
+        alpha.taps = this::tap;
         root.addView(alpha, new FrameLayout.LayoutParams(-1, -1)); // full width: the wave can reach the screen centre
         FrameLayout.LayoutParams dbl = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         dbl.setMargins(ui.dp(16), ui.dp(8), ui.dp(16), 0);
@@ -249,15 +249,20 @@ final class HomeScreen {
         //noinspection ClickableViewAccessibility: it watches double-taps and travel; the click and long-click still run
         v.setOnTouchListener((view, e) -> {
             if (view.getTouchDelegate() != null && view.getTouchDelegate().onTouchEvent(e)) return true; // as View.onTouchEvent
-            MotionEvent onScreen = MotionEvent.obtain(e);
-            onScreen.setLocation(e.getRawX(), e.getRawY());
-            emptyTaps.onTouchEvent(onScreen);
-            onScreen.recycle();
+            tap(e);
             // A finger that moves is a swipe, never a long-press: cancel the long-press as soon as it travels.
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = e.getRawX(); down[1] = e.getRawY(); }
-            else if (e.getActionMasked() == MotionEvent.ACTION_MOVE
+            if (e.getActionMasked() == MotionEvent.ACTION_MOVE
                     && Math.hypot(e.getRawX() - down[0], e.getRawY() - down[1]) > slop) view.cancelLongPress();
             return false;
         });
+    }
+
+    /** A touch for Quick Lock's double tap (emptyTaps), on screen; a touch down is kept in {@link #down}. */
+    private void tap(MotionEvent e) {
+        MotionEvent onScreen = MotionEvent.obtain(e);
+        onScreen.setLocation(e.getRawX(), e.getRawY());
+        emptyTaps.onTouchEvent(onScreen);
+        onScreen.recycle();
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { down[0] = e.getRawX(); down[1] = e.getRawY(); }
     }
 }

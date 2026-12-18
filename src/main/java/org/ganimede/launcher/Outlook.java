@@ -126,14 +126,16 @@ final class Outlook {
             return;
         }
         if (!Agenda.allowed(ui.a)) {
-            ui.a.requestPermissions(new String[]{Manifest.permission.READ_CALENDAR}, REQ_CAL);
+            ui.ask(Manifest.permission.READ_CALENDAR, REQ_CAL);
             return;
         }
         showAgenda();
     }
 
-    void onPermissionResult(int req) {
-        if (req == REQ_CAL && Agenda.allowed(ui.a)) { updateEvent(); showAgenda(); }
+    void onPermissionResult(int req, String[] asked, int[] results) {
+        if (req != REQ_CAL) return;
+        ui.answered(asked, results);
+        if (Agenda.allowed(ui.a)) { updateEvent(); showAgenda(); }
     }
 
     private static Intent calendarNow() {
@@ -194,7 +196,9 @@ final class Outlook {
             t.setText(s);
             t.setPaddingRelative(0, ui.dp(6), 0, ui.dp(6));
             t.setOnClickListener(v -> ui.open(new Intent(Intent.ACTION_VIEW,
-                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))));
+                    ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id))
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, e.providerBegin) // the occurrence shown, not the series' first
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, e.providerEnd)));
             box.addView(t);
         }
         if (events.isEmpty()) {

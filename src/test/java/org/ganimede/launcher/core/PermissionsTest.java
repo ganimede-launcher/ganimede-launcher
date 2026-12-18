@@ -34,6 +34,33 @@ public class PermissionsTest {
         return out;
     }
 
+    /** Issue 290 D1: a restored button whose tap takes a screenshot needs accessibility, even with Quick Lock off. */
+    public static void testAButtonScreenshotNeedsTheAccessibilityService() {
+        eq(List.of(LOCK), Permissions.missing(Map.of("fab", true, "fab_tap", "screenshot", "quick_lock", false), allBut(LOCK), 35),
+                "button on, tap = screenshot, Quick Lock off, accessibility not allowed: \"Accessibility\" is listed");
+    }
+
+    /** Issue 290 D1: each of the five actions Actions.run asks the service for, on any of the four gestures, lists it. */
+    public static void testEveryServiceActionOnEveryButtonGestureListsAccessibility() {
+        for (String gesture : List.of("fab_tap", "fab_double", "fab_triple", "fab_long"))
+            for (String action : List.of("quick_settings", "screenshot", "lock", "recents", "power"))
+                eq(List.of(LOCK), Permissions.missing(Map.of("fab", true, gesture, action, "quick_lock", false), allBut(LOCK), 35),
+                        gesture + " = " + action + " with the button on lists accessibility");
+    }
+
+    /** Issue 290 D1: the button off, an action without the service, or the service allowed: nothing listed. */
+    public static void testAButtonActionNeedsTheServiceOnlyWhenItUsesIt() {
+        eq(List.of(), Permissions.missing(Map.of("fab", false, "fab_tap", "screenshot", "quick_lock", false), allBut(LOCK), 35),
+                "a switched-off button needs nothing");
+        eq(List.of(), Permissions.missing(Map.of("fab_tap", "screenshot", "quick_lock", false), allBut(LOCK), 35),
+                "no \"fab\" saved: the button is off by default");
+        for (String action : List.of("none", "popup", "shade", "media", "camera", "torch", "search"))
+            eq(List.of(), Permissions.missing(Map.of("fab", true, "fab_tap", action, "quick_lock", false), allBut(LOCK), 35),
+                    action + " needs no accessibility");
+        eq(List.of(), Permissions.missing(Map.of("fab", true, "fab_tap", "screenshot", "quick_lock", false), EVERYTHING, 35),
+                "accessibility already allowed is never listed");
+    }
+
     public static void testAfterARestoreTheMissingAccessesAreListed() {
         eq(List.of(NOTIFICATIONS), Permissions.missing(allOn(), allBut(NOTIFICATIONS), 35),
                 "no notification access (the badges need it): \"Notification access\" is listed");

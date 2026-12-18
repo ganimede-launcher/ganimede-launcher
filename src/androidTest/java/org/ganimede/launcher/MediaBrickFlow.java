@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withTagValue;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -220,6 +221,20 @@ public final class MediaBrickFlow {
         NotifService.link.disconnect(); // what a refused read leaves: not connected, access still on
         home = WidgetPanelKit.launchHome();
         MediaKit.awaitHomeRow(WidgetPanelKit.capture(R.id.home_media_row));
+    }
+
+    /** Issue 288 B3: with "Vibrazione al tocco" off, the long press on the player's cover gives no tick (Ui.onLongPress); today it does. */
+    @Test public void theCoversLongPressFollowsTheHapticsSetting() {
+        media = new MediaKit();
+        PlaceholderKit.place(ganimede.seed().putBoolean("haptics", false), "media", X, FREE_Y).commit();
+        home = WidgetPanelKit.launchHome();
+        View row = WidgetPanelKit.capture(R.id.home_media_row);
+        MediaKit.awaitHomeRow(row);
+        onView(allOf(withId(R.id.media_artwork), isDescendantOfA(withId(R.id.home_media_row)))).check((cover, missing) -> {
+            if (missing != null) throw missing;
+            assertTrue("fixture: the cover opens its app on a long press", cover.isLongClickable());
+            assertFalse("haptics off: the cover's long press must not tick", cover.isHapticFeedbackEnabled());
+        });
     }
 
     /** The player's switch and the music apps' switch are on the media page, and Date and weather's page no longer repeats the player's. */

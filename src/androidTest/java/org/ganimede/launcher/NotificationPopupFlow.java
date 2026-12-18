@@ -131,6 +131,57 @@ public final class NotificationPopupFlow {
         }
     }
 
+    /**
+     * Issue 289 C3: a notification with FLAG_AUTO_CANCEL, opened from Ganimede's panel, goes from the system's list after its
+     * intent is sent, as from the system shade ("canceled when it is clicked by the user"). Today it stays.
+     */
+    @Test
+    public void anOpenedAutoCancelNotificationGoes() {
+        start(ganimede.seed());
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        if (android.os.Build.VERSION.SDK_INT >= 33)
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().grantRuntimePermission(
+                    app.getPackageName(), android.Manifest.permission.POST_NOTIFICATIONS);
+        NotificationManager manager = app.getSystemService(NotificationManager.class);
+        String channel = "issue-289-auto-cancel", tag = "auto-cancel";
+        manager.createNotificationChannel(new NotificationChannel(channel, "Auto-cancel test", NotificationManager.IMPORTANCE_DEFAULT));
+        PendingIntent target = PendingIntent.getActivity(app, 2890,
+                new Intent().setClassName(app, GanimedeRule.PKG + ".SettingsActivity"), PendingIntent.FLAG_IMMUTABLE);
+        try {
+            manager.notify(tag, 289, new Notification.Builder(app, channel).setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentTitle("Message").setContentText("ok").setContentIntent(target).setAutoCancel(true).build());
+            awaitSnapshot(homeView, "the auto-cancel post reached the app", all -> hasTag(all, tag));
+            open();
+            onView(withId(R.id.notification_card)).perform(click());
+            Notifications.awaitSystem(() -> "an auto-cancel notification opened from Ganimede's panel is still active",
+                    () -> java.util.Arrays.stream(manager.getActiveNotifications()).noneMatch(n -> tag.equals(n.getTag())));
+        } finally {
+            manager.cancel(tag, 289);
+            manager.deleteNotificationChannel(channel);
+            target.cancel();
+        }
+    }
+
+    /**
+     * Issue 288 B3: with "Vibrazione al tocco" off, a long press on a card, or on its text that passes it to the card, gives
+     * no tick (Ui.onLongPress); today both do.
+     */
+    @Test
+    public void aCardsLongPressFollowsTheHapticsSetting() {
+        start(ganimede.seed().putBoolean("haptics", false));
+        Notifications.post("TitoloTocco", "hp1", "uno");
+        awaitSnapshot(homeView, "the post reached the app", all -> hasTag(all, "hp1"));
+        View popup = open();
+        for (int id : new int[]{R.id.notification_card, R.id.notification_card_title})
+            onView(withId(id)).check((view, missing) -> {
+                if (missing != null) throw missing;
+                assertTrue("fixture: " + view.getResources().getResourceEntryName(id) + " answers a long press", view.isLongClickable());
+                assertFalse("haptics off: " + view.getResources().getResourceEntryName(id) + "'s long press must not tick",
+                        view.isHapticFeedbackEnabled());
+            });
+        close(popup);
+    }
+
     /** This wait concerns Android's notification service, outside the app. */
     private static StatusBarNotification systemRepost(NotificationManager manager, String tag, long when) {
         StatusBarNotification[] found = new StatusBarNotification[1];
