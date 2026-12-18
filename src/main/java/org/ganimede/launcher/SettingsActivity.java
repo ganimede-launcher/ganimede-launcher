@@ -22,6 +22,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -45,6 +47,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     private final ArrayDeque<Page> stack = new ArrayDeque<>();
     private final Bundle scrolls = new Bundle(); // page → scroll y, saved as is when Android rebuilds the screen
     private String shown = "";
+    private OnBackInvokedCallback pageBack; // Back from Android 14 (its per-activity opt-in): registered only on an inner page
     private int flash; // the view id of the row the page opened on flashes once it is drawn (issue 237); 0: none
     private FrameLayout slot;
     private ScrollView sv;
@@ -320,6 +323,7 @@ public class SettingsActivity extends Activity implements Ui.Owner {
         render(); // permissions may have changed while away
     }
 
+    /** Back before Android 14 and the Back buttons of the pages; from 14 the callback set in render calls it. */
     @Override
     public void onBackPressed() {
         if (stack.size() > 1) {
@@ -341,6 +345,11 @@ public class SettingsActivity extends Activity implements Ui.Owner {
     /** Rebuilds the current page (and the preview) in the current language, keeping the scroll position. */
     private void render() {
         Page page = stack.peek();
+        if (Build.VERSION.SDK_INT >= 34) { // the first page leaves Back to the system, which shows its predictive preview
+            if (pageBack == null) pageBack = this::onBackPressed;
+            if (stack.size() > 1) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, pageBack);
+            else getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(pageBack);
+        }
         String view = page == Page.HOMESCREEN ? page + bricks.picked() : page.name(); // another brick's controls start at their top
         int y = view.equals(shown) ? sv.getScrollY() : scrolls.getInt(view, 0);
         shown = view;

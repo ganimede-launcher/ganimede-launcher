@@ -69,7 +69,7 @@ final class HomeScreen {
     View build() {
         root.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets s = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                android.graphics.Insets s = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 // The status bar's room stays free even while it's hidden: when it slides back in, nothing is under it.
                 int top = Math.max(s.top, ins.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top);
                 v.setPadding(s.left, top, s.right, s.bottom);

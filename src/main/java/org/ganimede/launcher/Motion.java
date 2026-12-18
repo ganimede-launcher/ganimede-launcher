@@ -23,6 +23,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.WindowInsetsController;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ScrollView;
@@ -129,6 +130,11 @@ final class Motion extends Dialog {
         int lightBars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION | (ui.a.getWindow().getDecorView().getSystemUiVisibility() & lightBars));
+        if (Build.VERSION.SDK_INT >= 30) { // the Home asks for its dark icons here, and the flags above don't show them
+            int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            int asked = ui.a.getWindow().getInsetsController().getSystemBarsAppearance() & bars;
+            if (asked != 0) w.getInsetsController().setSystemBarsAppearance(asked, bars);
+        }
     }
 
     @Override

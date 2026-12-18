@@ -84,6 +84,7 @@
             android:taskAffinity="org.ganimede.launcher.settings"
             android:label="@string/settings_label"
             android:exported="false"
+            android:enableOnBackInvokedCallback="true"
             android:theme="@style/Settings" />
 
         <!-- Shows unread notifications next to apps, once the person allows it. -->

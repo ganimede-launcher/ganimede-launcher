@@ -13,6 +13,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.view.View;
+import android.view.WindowInsetsController;
 
 import java.util.function.BooleanSupplier;
 
@@ -90,6 +91,14 @@ final class HomeLook {
         fab.show(!inList);
         veil();
         blur();
+        if (Build.VERSION.SDK_INT >= 30) { // dark bar icons with the dark text, chosen for a light wallpaper
+            int bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            activity.getWindow().getInsetsController().setSystemBarsAppearance(Ui.darkText(prefs) ? bars : 0, bars);
+        } else { // the same on Android 9-10, through the flags Motion copies onto its sheets; the layout flags kept
+            View decor = activity.getWindow().getDecorView();
+            int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility() & ~light | (Ui.darkText(prefs) ? light : 0));
+        }
     }
 
     /** The veil over the wallpaper: the Home's ("dim_home") or the A-Z list's ("dim"), a cold start's too. */

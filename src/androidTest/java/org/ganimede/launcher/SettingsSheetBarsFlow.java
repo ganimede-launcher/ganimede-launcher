@@ -44,7 +44,7 @@ public final class SettingsSheetBarsFlow {
     }
 
     /** The icons the status bar draws now: dark where the window manager's regions ask for APPEARANCE_LIGHT_STATUS_BARS. */
-    private static String statusBarIcons() {
+    static String statusBarIcons() {
         String policy = Shell.run("dumpsys window displays");
         int at = policy.indexOf("mLastStatusBarAppearanceRegions=");
         int end = policy.indexOf("mLastLetterboxDetails", at);

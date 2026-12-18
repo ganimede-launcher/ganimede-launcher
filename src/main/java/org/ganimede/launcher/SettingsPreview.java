@@ -399,29 +399,31 @@ final class SettingsPreview extends FrameLayout {
         return box;
     }
 
-    /** The status bar's and navigation bar's room, as the home screen's own insets (the system's, or its dimensions before attach). */
+    /** The bars' and cutout's room, as the home screen's own insets: top, bottom, left, right (the system's, or the bars' dimensions before attach). */
     private int[] insets() {
         android.content.res.Resources r = getResources();
         int top = r.getDimensionPixelSize(r.getIdentifier("status_bar_height", "dimen", "android")),
-                bottom = r.getDimensionPixelSize(r.getIdentifier("navigation_bar_height", "dimen", "android"));
+                bottom = r.getDimensionPixelSize(r.getIdentifier("navigation_bar_height", "dimen", "android")), left = 0, right = 0;
         WindowInsets w = getRootWindowInsets();
         if (w != null && android.os.Build.VERSION.SDK_INT >= 30) {
             top = Math.max(w.getInsets(WindowInsets.Type.systemBars()).top,
                     w.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars() | WindowInsets.Type.displayCutout()).top);
             bottom = w.getInsets(WindowInsets.Type.systemBars()).bottom;
+            android.graphics.Insets sides = w.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()); // as HomeScreen pads
+            left = sides.left;
+            right = sides.right;
         }
-        return new int[]{top, bottom};
+        return new int[]{top, bottom, left, right};
     }
 
     private void applyInsets() {
         int[] in = insets();
         for (View v : new View[]{home, alpha, edit}) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) v.getLayoutParams();
-            int top = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[0];
-            int bottom = v == edit && edit.mode == BrickOverlay.BUTTON ? 0 : in[1];
-            if (lp.topMargin == top && lp.bottomMargin == bottom) continue;
-            lp.topMargin = top;
-            lp.bottomMargin = bottom;
+            boolean whole = v == edit && edit.mode == BrickOverlay.BUTTON;
+            int top = whole ? 0 : in[0], bottom = whole ? 0 : in[1], left = whole ? 0 : in[2], right = whole ? 0 : in[3];
+            if (lp.topMargin == top && lp.bottomMargin == bottom && lp.leftMargin == left && lp.rightMargin == right) continue;
+            lp.setMargins(left, top, right, bottom);
             v.setLayoutParams(lp);
         }
         if (status.getLayoutParams().height != in[0]) {

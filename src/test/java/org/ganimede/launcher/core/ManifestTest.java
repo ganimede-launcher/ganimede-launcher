@@ -14,6 +14,12 @@ import java.util.regex.Pattern;
 
 /** The Home activity as the manifest declares it (the tests run from the module's directory). */
 public class ManifestTest {
+    /** Issue 287: Settings opt into the system's Back callback (the predictive preview) as the Home does. */
+    public static void testSettingsUseTheBackCallback() throws IOException {
+        eq("true", attr(activity(".SettingsActivity"), "enableOnBackInvokedCallback"),
+                "SettingsActivity opts into the system Back callback");
+    }
+
     /** The opening tag of the activity with this android:name (".MainActivity"). */
     private static String activity(String name) throws IOException {
         Matcher m = Pattern.compile("<activity\\s[^>]*android:name=\"" + Pattern.quote(name) + "\"[^>]*>").matcher(manifest());
