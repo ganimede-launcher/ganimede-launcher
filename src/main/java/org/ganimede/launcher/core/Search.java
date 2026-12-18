@@ -3,6 +3,7 @@ package org.ganimede.launcher.core;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -208,8 +209,15 @@ public final class Search {
         return out;
     }
 
+    /** Names in the alphabet of the locale: an accented letter with its own, case aside (issue 292). */
+    public static java.util.Comparator<String> byName(Locale locale) {
+        java.text.Collator c = java.text.Collator.getInstance(locale);
+        c.setStrength(java.text.Collator.SECONDARY);
+        return c::compare;
+    }
+
     /** The A–Z list: by section letter ("#" first); with smart sorting the most used first within a letter; then by name. */
-    public static <T> List<T> order(List<T> items, Function<T, String> name, ToIntFunction<T> uses, boolean smart) {
+    public static <T> List<T> order(List<T> items, Function<T, String> name, ToIntFunction<T> uses, boolean smart, Locale locale) {
         Map<T, String> names = new HashMap<>(), letters = new HashMap<>();
         Map<T, Integer> used = new HashMap<>();
         for (T it : items) { // read once, not on every comparison
@@ -218,11 +226,12 @@ public final class Search {
             used.put(it, smart ? uses.applyAsInt(it) : 0);
         }
         List<T> v = new ArrayList<>(items);
+        java.util.Comparator<String> byName = byName(locale);
         v.sort((a, b) -> {
             int c = letters.get(a).compareTo(letters.get(b));
             if (c != 0) return c;
             if (!used.get(a).equals(used.get(b))) return Integer.compare(used.get(b), used.get(a));
-            return names.get(a).compareToIgnoreCase(names.get(b));
+            return byName.compare(names.get(a), names.get(b));
         });
         return v;
     }
@@ -252,18 +261,19 @@ public final class Search {
     /**
      * The empty search's "Recently installed apps" (issue 236), as indexes into the apps (one entry per row): those of the
      * personal profile first installed in [install, install + 7 x 24 h) before {@code now}, never a system app nor an
-     * unknown (0) or future time; newest first, then by name ignoring case; at most {@link #RECENT_MAX}. None outside the
+     * unknown (0) or future time; newest first, then by name; at most {@link #RECENT_MAX}. None outside the
      * empty search.
      */
-    public static List<Integer> recentlyInstalled(Shown what, List<Long> firstInstall, List<Boolean> system, List<Boolean> personal, List<String> names, long now) {
+    public static List<Integer> recentlyInstalled(Shown what, List<Long> firstInstall, List<Boolean> system, List<Boolean> personal, List<String> names, long now, Locale locale) {
         List<Integer> out = new ArrayList<>();
         if (what != Shown.FOLDERS) return out;
         for (int i = 0; i < names.size(); i++) {
             long t = firstInstall.get(i);
             if (personal.get(i) && !system.get(i) && t > 0 && t <= now && now - t < RECENT_FOR) out.add(i);
         }
+        java.util.Comparator<String> byName = byName(locale);
         out.sort((a, b) -> firstInstall.get(a).equals(firstInstall.get(b))
-                ? names.get(a).compareToIgnoreCase(names.get(b)) : Long.compare(firstInstall.get(b), firstInstall.get(a)));
+                ? byName.compare(names.get(a), names.get(b)) : Long.compare(firstInstall.get(b), firstInstall.get(a)));
         return new ArrayList<>(out.subList(0, Math.min(RECENT_MAX, out.size())));
     }
 
@@ -277,7 +287,7 @@ public final class Search {
      * The drawer's rows for the names in order: each section letter, then its apps, one per row; after the last app a
      * line row and the folders (folderName: id to name) by name. The button's pop-up never shows here.
      */
-    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderName) {
+    public static List<Row> drawerRows(List<String> labels, Map<String, String> folderName, Locale locale) {
         List<Row> rows = new ArrayList<>();
         String cur = null;
         for (int i = 0; i < labels.size(); i++) {
@@ -287,7 +297,7 @@ public final class Search {
         }
         List<Map.Entry<String, String>> folders = new ArrayList<>(folderName.entrySet());
         folders.removeIf(f -> f.getKey().equals("button"));
-        folders.sort((a, b) -> a.getValue().compareToIgnoreCase(b.getValue()));
+        folders.sort(Map.Entry.comparingByValue(byName(locale)));
         if (!folders.isEmpty() && !labels.isEmpty()) rows.add(new Row(null, null, List.of()));
         for (Map.Entry<String, String> f : folders) rows.add(new Row(null, f.getKey(), List.of()));
         return rows;

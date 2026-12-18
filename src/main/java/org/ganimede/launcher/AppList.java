@@ -326,7 +326,7 @@ final class AppList {
             List<Item> shown = what == Search.Shown.FOLDERS ? List.of() : visible; // an empty search lists the folders only (164: no apps)
             List<String> names = new ArrayList<>();
             for (Item it : shown) names.add(apps.label(it));
-            for (Search.Row r : Search.drawerRows(names, Search.foldersFor(what, folderNames, layout.favourites()))) {
+            for (Search.Row r : Search.drawerRows(names, Search.foldersFor(what, folderNames, layout.favourites()), T.locale(ui.a))) {
                 if (r.letter() != null) rows.add(r.letter());
                 else if (r.isLine()) rows.add(DIVIDER);
                 else if (r.folder() != null) rows.add(new FolderRow(r.folder()));
@@ -338,7 +338,7 @@ final class AppList {
             List<String> labels = new ArrayList<>();
             UserHandle me = Process.myUserHandle();
             for (Item it : visible) { installs.add(it.firstInstall); system.add(it.system); personal.add(it.info.getUser().equals(me)); labels.add(apps.label(it)); }
-            List<Integer> recent = Search.recentlyInstalled(what, installs, system, personal, labels, System.currentTimeMillis());
+            List<Integer> recent = Search.recentlyInstalled(what, installs, system, personal, labels, System.currentTimeMillis(), T.locale(ui.a));
             if (!recent.isEmpty()) rows.add(ui.tr("Recently installed apps")); // under the folders, only with apps under it
             for (int i : recent) rows.add(visible.get(i));
         }

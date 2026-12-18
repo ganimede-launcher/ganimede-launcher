@@ -61,8 +61,14 @@ final class T {
         return value.isEmpty() ? t(c, LANG_NAMES[0]) : Choices.label(LANG_NAMES, LANGS, value);
     }
 
+    /** The language in use as a Locale: the phone's own (with its region, en-GB «18 Dec») when it is the phone's language. */
     static Locale locale(Context c) {
         String l = language(c);
+        LocaleList phone = LocaleList.getDefault();
+        for (int i = 0; i < phone.size(); i++) {
+            if (phone.get(i).getLanguage().equals(l)) return phone.get(i);
+            if (!lang.isEmpty()) break; // a language chosen in the app is the phone's only when it is the phone's first
+        }
         return Locale.forLanguageTag(l.equals("pt") ? "pt-BR" : l);
     }
 

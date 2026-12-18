@@ -37,6 +37,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
@@ -373,6 +374,18 @@ public final class WeatherPopupFlow {
         open(ganimede.seed().putString("lang", "en"), payload());
         inPopup(root -> assertEquals("the English name of the hour we are in", "Now",
                 text(one(all(root, R.id.forecast_hour).get(0), R.id.forecast_hour_name))));
+    }
+
+    /** Issue 292 F1: in English the days card names tomorrow in the language's order (the day number first), not the fixed «Thu 18». */
+    @Test
+    public void englishDayNamesFollowTheLanguage() throws Exception {
+        open(ganimede.seed().putString("lang", "en"), payload());
+        String tomorrow = WidgetPanelKit.inLanguage(Locale.ENGLISH, "EEEd", System.currentTimeMillis() + 24 * HOUR);
+        popup(R.id.forecast_days).perform(scrollTo());
+        inPopup(root -> {
+            String read = String.valueOf(all(root, R.id.forecast_day).get(1).getContentDescription()); // row 0 is Today
+            assertTrue("F1: the English row of tomorrow starts with «" + tomorrow + "», got «" + read + "»", read.startsWith(tomorrow + ", "));
+        });
     }
 
     /** D4: at the largest text, with freezing temperatures and rain every day, each row keeps a readable bar and its whole max. */

@@ -1,5 +1,6 @@
 package org.ganimede.launcher;
 
+import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertEquals;
 
@@ -41,6 +42,17 @@ public final class SettingsSheetBarsFlow {
         SettingsPress.openMore(); // Customize's options for the part: a bottom sheet over Settings
         assertEquals("status-bar icons with a sheet open over the light Settings page (light: white on the light page)", "dark",
                 statusBarIcons());
+    }
+
+    /** Issue 294 H2 (choice b): a sheet's scroll box, Motion.Pull, shows no vertical scroll bar, as the weather pop-up (216). */
+    @Test
+    public void aSheetShowsNoVerticalScrollBar() {
+        ganimede.seed().commit();
+        settings = SettingsPress.openCustomize();
+        SettingsPress.awaitReady(withId(R.id.personalize_more));
+        SettingsPress.openMore();
+        onView(withId(R.id.menu_sheet)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet))
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the options sheet's scroll box shows a vertical scroll bar"));
     }
 
     /** The icons the status bar draws now: dark where the window manager's regions ask for APPEARANCE_LIGHT_STATUS_BARS. */

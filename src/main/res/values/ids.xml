@@ -21,6 +21,7 @@
     <item type="id" name="preview_event_mark" />
     <item type="id" name="settings_event_enabled" />
     <item type="id" name="agenda_event_row" />
+    <item type="id" name="agenda_day_heading" />
     <item type="id" name="home_event_list" />
     <item type="id" name="home_event_row" />
     <item type="id" name="wizard_event_enabled" />
@@ -215,6 +216,7 @@
     <item type="id" name="forecast_day_max" />
     <item type="id" name="forecast_scroll" />
     <item type="id" name="home_weather" />
+    <item type="id" name="home_date" />
     <item type="id" name="settings_toggle" />
     <item type="id" name="settings_toggle_switch" />
     <item type="id" name="settings_choice" />

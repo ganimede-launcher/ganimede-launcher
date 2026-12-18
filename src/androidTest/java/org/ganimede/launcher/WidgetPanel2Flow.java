@@ -130,6 +130,16 @@ public final class WidgetPanel2Flow {
         });
     }
 
+    /** Issue 294 H2 (choice b): the panel's settings dialog (its gear) shows no vertical scroll bar. */
+    @Test public void theSettingsDialogShowsNoVerticalScrollBar() {
+        ganimede.seed().putString("fav", "").commit();
+        home = WidgetPanelKit.launchHome();
+        WidgetPanelKit.openFromEmptyHome();
+        onView(withId(R.id.widget_panel_settings)).perform(click());
+        WidgetPanelKit.inFocusedDialog(R.id.widget_panel_look)
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the widget panel's settings dialog shows a vertical scroll bar"));
+    }
+
     @Test public void choosingWhiteByIdSavesAndKeepsPureWhiteOnThePanel() {
         chooseBackground(R.id.folder_background_white, 0xFFFFFFFF, "Bianco", 1);
     }

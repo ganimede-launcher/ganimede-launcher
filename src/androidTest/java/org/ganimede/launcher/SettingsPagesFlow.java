@@ -4,7 +4,6 @@ import static androidx.test.espresso.Espresso.onIdle;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -588,13 +587,13 @@ public final class SettingsPagesFlow {
         Activity page = rebuilt(1f);
         formShown();
         onView(withId(R.id.shortcut_name)).check(text("Rotta"));
-        // The keyboard comes back on its own after a rebuild, at a moment nothing in the form tells: a Back sent before it was up
-        // closed the form, one sent as it came up only hid it and left the form open. So the keyboard is closed first, by
-        // Espresso, which waits for it to be gone; the Back after that can only be the form's.
+        // Android may bring the keyboard back on its own after a rebuild, at a moment nothing in the form tells, or not at all
+        // (CI 50366899075: it came back after a closeSoftKeyboard). A Back closes the form, or, taken by the keyboard, only hides
+        // it: the wait after the Back ends on either, and only a form still open gets the second Back, which is then its own.
         View form = WidgetPanelKit.captureInDialog(R.id.shortcut_name);
-        onView(withId(R.id.shortcut_name)).inRoot(isDialog()).perform(closeSoftKeyboard());
-        ViewConditionIdlingResource.await("the keyboard stayed up over the form", form, v -> !imeShown(v));
         pressBack();
+        ViewConditionIdlingResource.await("the keyboard stayed up over the form", form, v -> !v.isAttachedToWindow() || !imeShown(v));
+        if (form.isAttachedToWindow()) pressBack();
         ViewConditionIdlingResource.await("the shortcut form did not close", form, v -> !v.isAttachedToWindow());
         View settings = page.getWindow().getDecorView();
         ViewConditionIdlingResource.await("Settings never got the focus back", settings, View::hasWindowFocus);

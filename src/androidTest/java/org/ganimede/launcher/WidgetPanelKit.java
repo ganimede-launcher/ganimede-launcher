@@ -15,6 +15,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withTagKey;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -40,6 +41,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.os.SystemClock;
+import android.text.format.DateFormat;
 import android.view.Choreographer;
 import android.view.InputDevice;
 import android.view.FrameMetrics;
@@ -47,9 +49,11 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.widget.AbsListView;
 import android.widget.ImageView;
 import android.widget.ListAdapter;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.view.Window;
 import android.view.WindowInsets;
 
@@ -61,6 +65,7 @@ import androidx.test.espresso.IdlingPolicies;
 import androidx.test.espresso.IdlingRegistry;
 import androidx.test.espresso.IdlingResource;
 import androidx.test.espresso.ViewAction;
+import androidx.test.espresso.ViewAssertion;
 import androidx.test.espresso.matcher.BoundedMatcher;
 import androidx.test.espresso.UiController;
 import androidx.test.espresso.action.GeneralClickAction;
@@ -79,7 +84,9 @@ import org.hamcrest.Description;
 import org.hamcrest.Matcher;
 import org.hamcrest.TypeSafeMatcher;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
@@ -613,6 +620,27 @@ final class WidgetPanelKit implements AutoCloseable {
         List<T> result = new ArrayList<>();
         visit(root, view -> { if (view.getId() == id) result.add((T) view); });
         return result;
+    }
+
+    /**
+     * Issue 294 H2: whether the scroll box holding the matched view (the view itself when it scrolls: a ScrollView, a list or
+     * a grid) shows a vertical scroll bar, read from that real view.
+     */
+    static ViewAssertion verticalScrollBar(boolean shown, String what) {
+        return (view, missing) -> {
+            if (missing != null) throw missing;
+            View box = view;
+            while (!(box instanceof ScrollView || box instanceof AbsListView)) {
+                assertTrue(what + ": no scroll box holds the view", box.getParent() instanceof View);
+                box = (View) box.getParent();
+            }
+            assertEquals(what + " (" + box.getClass().getName() + ")", shown, box.isVerticalScrollBarEnabled());
+        };
+    }
+
+    /** Issue 292 F1: the time {@code at} written with the language's own order of these fields (DateFormat.getBestDateTimePattern). */
+    static String inLanguage(Locale locale, String skeleton, long at) {
+        return new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(new Date(at));
     }
 
     static <T extends View> List<T> descendants(View root, Class<T> type) {

@@ -307,7 +307,7 @@ final class SettingsPreview extends FrameLayout {
 
     void refresh() {
         Context c = getContext();
-        visible = Apps.visible(items, p, Prefs.live(c)); // once per refresh: the alphabet and the suggestions both use it
+        visible = Apps.visible(items, p, Prefs.live(c), T.locale(c)); // once per refresh: the alphabet and the suggestions both use it
         String want = p.getString("icon_pack", "");
         if (!want.equals(pack)) loadPack(want);
         boolean dark = Ui.darkText(p);

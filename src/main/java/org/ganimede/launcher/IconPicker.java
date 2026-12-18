@@ -89,6 +89,7 @@ final class IconPicker {
         box.addView(find, new LinearLayout.LayoutParams(-1, -2));
         GridView grid = new GridView(ui.a);
         grid.setId(R.id.icon_picker_grid);
+        grid.setVerticalScrollBarEnabled(false);
         grid.setNumColumns(5);
         grid.setVerticalSpacing(ui.dp(12));
         grid.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));

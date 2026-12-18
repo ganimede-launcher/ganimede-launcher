@@ -116,6 +116,24 @@ public final class FolderPopupFlow {
         inPopup(CALENDAR).check(matches(isDisplayed()));
     }
 
+    /** Issue 294 H2 (choice b): an open folder's scroll box shows no vertical scroll bar. */
+    @Test
+    public void thePopUpShowsNoVerticalScrollBar() throws Exception {
+        start(CALENDAR);
+        onView(withId(R.id.folder_scroll)).inRoot(WidgetPanelKit.dialogWith(R.id.folder_popup))
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the folder pop-up's scroll box shows a vertical scroll bar"));
+    }
+
+    /** Issue 294 H2 (choice b): a dialog's list (here «Scegli app» from the pop-up's Modifica) shows no vertical scroll bar. */
+    @Test
+    public void theChooseAppsListShowsNoVerticalScrollBar() throws Exception {
+        start(CALENDAR);
+        onView(withId(R.id.folder_edit)).perform(click());
+        WidgetPanelKit.tapInSheet(R.id.menu_choose_apps);
+        WidgetPanelKit.inFocusedDialog(R.id.ask_list)
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the dialog's list shows a vertical scroll bar"));
+    }
+
     @Test
     public void anIconPickedFromTheEntryMenuIsDrawnByTheOpenPopUp() throws Exception {
         View popup = start(CALENDAR);

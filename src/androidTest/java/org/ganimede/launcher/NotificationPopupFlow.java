@@ -426,6 +426,7 @@ public final class NotificationPopupFlow {
             assertEquals("the mail is one bubble", 1, WidgetPanelKit.descendantsWithId(messages, R.id.notification_bubble).size());
             assertFalse("it opens at the top, the subject in view", messages.canScrollVertically(-1));
             assertTrue("the rest of the mail is below, to scroll to", messages.canScrollVertically(1));
+            assertTrue("issue 294 H2: the notification pop-up keeps its scroll bar (268 point 11)", messages.isVerticalScrollBarEnabled());
         });
         pressBack();
         ViewConditionIdlingResource.await("the mail closed", detail, view -> !view.isAttachedToWindow());

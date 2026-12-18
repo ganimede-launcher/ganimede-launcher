@@ -108,6 +108,7 @@ final class Ask {
     private ListView list(ListAdapter adapter) {
         ListView list = new ListView(ui.dialogContext());
         list.setAdapter(adapter);
+        list.setVerticalScrollBarEnabled(false);
         list.setDivider(null);
         list.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         list.setClipToPadding(false);

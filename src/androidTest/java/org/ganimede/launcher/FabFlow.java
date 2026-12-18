@@ -2,6 +2,8 @@ package org.ganimede.launcher;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.Espresso.pressBack;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
@@ -69,6 +71,19 @@ public final class FabFlow {
             pressBack();
             ViewConditionIdlingResource.await("button pop-up closed", popup, v -> !v.isAttachedToWindow());
             onView(withId(R.id.folder_popup)).check(doesNotExist());
+        }
+    }
+
+    /** Issue 294 H2 (choice b): the button pop-up's «Personalizza cartella» dialog shows no vertical scroll bar. */
+    @Test
+    public void theButtonPopUpsCustomiseDialogShowsNoVerticalScrollBar() {
+        ganimede.seed().commit();
+        try (ActivityScenario<Activity> home = WidgetPanelKit.launchHome()) {
+            WidgetPanelKit.openButtonPopUp(WidgetPanelKit.capture(R.id.ganimede_button));
+            onView(withId(R.id.folder_edit)).perform(click());
+            WidgetPanelKit.inFocusedDialog(R.id.menu_customize_folder).perform(scrollTo(), click());
+            WidgetPanelKit.inFocusedDialog(R.id.folder_look_content)
+                    .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the button's customise dialog shows a vertical scroll bar"));
         }
     }
 

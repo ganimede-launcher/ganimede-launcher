@@ -53,6 +53,7 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -63,6 +64,8 @@ import java.util.Set;
 @RunWith(AndroidJUnit4.class)
 public final class CalendarHomeFlow {
     @Rule public final GanimedeRule ganimede = new GanimedeRule();
+    /** Minutes to an event three days ahead: past Today and Tomorrow, its date is written out. */
+    private static final long IN_THREE_DAYS = 3 * 24 * 60;
     private CalendarKit calendar;
     private ActivityScenario<Activity> home;
 
@@ -134,6 +137,45 @@ public final class CalendarHomeFlow {
         open();
         onView(withId(R.id.home_event_list)).perform(click());
         onView(withId(R.id.ask_positive)).inRoot(isDialog()).check(matches(isDisplayed()));
+    }
+
+    /** Issue 294 H2 (choice b): the agenda pop-up's scroll box shows no vertical scroll bar. */
+    @Test public void theAgendaShowsNoVerticalScrollBar() {
+        calendar.event("Test event 1", 60, 30);
+        open();
+        onView(withId(R.id.home_event_list)).perform(click());
+        onView(withId(R.id.agenda_event_row)).inRoot(isDialog())
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the agenda's scroll box shows a vertical scroll bar"));
+    }
+
+    /**
+     * Issue 292 F1: past Today and Tomorrow an agenda day is headed by its date in the language's order: in English
+     * «Thursday, December 18», never the fixed «Thursday 18 December».
+     */
+    @Test public void anAgendaDayHeadingFollowsTheLanguage() {
+        long start = System.currentTimeMillis() + IN_THREE_DAYS * 60_000L;
+        calendar.event("Test event 1", IN_THREE_DAYS, 30);
+        ganimede.seed().putString("lang", "en").putBoolean("event_preview", true).commit();
+        launch();
+        onView(withId(R.id.home_event_list)).perform(click());
+        onView(withId(R.id.agenda_day_heading)).inRoot(isDialog()).check((heading, missing) -> {
+            if (missing != null) throw missing;
+            assertEquals("F1: the English agenda's heading of a day three days ahead",
+                    WidgetPanelKit.inLanguage(Locale.ENGLISH, "EEEEdMMMM", start), ((TextView) heading).getText().toString());
+        });
+    }
+
+    /** Issue 292 F1: a later day's event on the Home names its date in the language's order (English: the day number first). */
+    @Test public void aLaterEventsDateFollowsTheLanguage() {
+        long start = System.currentTimeMillis() + IN_THREE_DAYS * 60_000L;
+        calendar.event("Test event 1", IN_THREE_DAYS, 30);
+        ganimede.seed().putString("lang", "en").putBoolean("event_preview", true).commit();
+        launch();
+        onView(withId(R.id.home_event_row)).check((row, missing) -> {
+            if (missing != null) throw missing;
+            String date = WidgetPanelKit.inLanguage(Locale.ENGLISH, "EEEd", start), read = String.valueOf(row.getContentDescription());
+            assertTrue("F1: the English event row three days ahead starts with «" + date + "», got «" + read + "»", read.startsWith(date + " "));
+        });
     }
 
     /** In the pop-up every event is its own row: a tap opens that event in the calendar app (ACTION_VIEW on its URI). */

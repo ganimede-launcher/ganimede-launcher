@@ -111,6 +111,7 @@ final class HomeScreen {
         home.part("clock", clock);
 
         line = new DateWeatherLine(activity);
+        line.date.setId(R.id.home_date);
         line.weather.setId(R.id.home_weather);
         home.line = line;
         home.part("line", line);

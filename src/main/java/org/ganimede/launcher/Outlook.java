@@ -27,6 +27,7 @@ import org.json.JSONObject;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,8 +54,9 @@ final class Outlook {
     /** The line under the clock (shared with the settings' preview): the date unless the clock draws it, the battery (percent, 0: unknown). */
     static String dateLine(Context c, SharedPreferences p, boolean clockDrawsDate, int battery) {
         StringBuilder s = new StringBuilder();
+        Locale l = T.locale(c);
         if (p.getBoolean("show_date", true) && !clockDrawsDate)
-            s.append(new SimpleDateFormat("EEE, d MMM", T.locale(c)).format(new Date()));
+            s.append(new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "MMMEd"), l).format(new Date()));
         int pct = p.getBoolean("show_battery", false) ? battery : 0;
         if (pct > 0) s.append(s.length() > 0 ? "  " : "").append(pct).append('%');
         return s.toString();
@@ -155,7 +157,8 @@ final class Outlook {
         JSONObject w = WeatherStore.current(ui.a);
         JSONArray days = w == null ? null : w.optJSONArray("days");
         int shift = w == null ? 0 : dayShift(w); // days[0] is the day the weather came
-        SimpleDateFormat dayFmt = new SimpleDateFormat("EEEE d MMMM", T.locale(ui.a));
+        Locale l = T.locale(ui.a);
+        SimpleDateFormat dayFmt = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "MMMMEEEEd"), l);
         String lastDay = null;
         long now = System.currentTimeMillis();
         for (Agenda.Event e : events) {
@@ -165,6 +168,7 @@ final class Outlook {
                 lastDay = day;
                 int off = Wx.daysBetween(now, start);
                 TextView h = popupText();
+                h.setId(R.id.agenda_day_heading);
                 h.setTextSize(16);
                 h.setTypeface(Typeface.create(ui.face, Typeface.BOLD));
                 h.setTextColor(ui.accentText());
@@ -200,6 +204,7 @@ final class Outlook {
             box.addView(t);
         }
         ScrollView sv = new ScrollView(ui.a);
+        sv.setVerticalScrollBarEnabled(false);
         sv.addView(box);
         ui.ask()
                 .setTitle(ui.tr("Your agenda"))

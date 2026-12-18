@@ -45,10 +45,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
 
@@ -753,7 +755,10 @@ final class Notices {
         Inbox.Ago a = Inbox.ago((System.currentTimeMillis() - when) / 60_000);
         switch (a.unit()) {
             case NOW: return ui.tr("now");
-            case DATE: return DateFormat.getDateFormat(ui.a).format(new Date(when));
+            case DATE: {
+                Locale l = T.locale(ui.a); // the language's field order with a 4-digit year: en-GB 18/12/2026
+                return new SimpleDateFormat(DateFormat.getBestDateTimePattern(l, "yMd"), l).format(new Date(when));
+            }
             default: return ui.f(a.format(), a.n());
         }
     }

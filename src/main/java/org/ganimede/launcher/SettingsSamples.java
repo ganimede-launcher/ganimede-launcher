@@ -83,6 +83,7 @@ final class SettingsSamples {
         }
         ClockView clock = new ClockView(kit.activity());
         clock.look(style, Prefs.clock24(kit.activity(), kit.prefs()), fg, acc, face);
+        clock.locale = T.locale(kit.activity());
         clock.measure(View.MeasureSpec.makeMeasureSpec(kit.ui.dp(300), View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         return new SettingsZoom(kit.activity(), clock, scale, clock.getMeasuredWidth(), clock.getMeasuredHeight());

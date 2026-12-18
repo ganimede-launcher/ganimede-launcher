@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.LocaleManager;
 import android.app.UiAutomation;
 import android.app.UiModeManager;
 import android.content.ContentResolver;
@@ -16,6 +17,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.LocaleList;
 import android.provider.MediaStore;
 import android.view.accessibility.AccessibilityManager;
 
@@ -77,7 +79,7 @@ public final class GanimedeRule extends ExternalResource {
     private final List<Uri> downloads = new ArrayList<>();
     private final List<SharedPreferences.OnSharedPreferenceChangeListener> counting = new ArrayList<>(); // held: the prefs keep listeners weakly
     private ActivityScenario<Activity> home;
-    private boolean nightChanged, densityChanged, touchExplored;
+    private boolean nightChanged, densityChanged, localesChanged, touchExplored;
     private String fontScaleBefore; // the device's font_scale setting ("null": unset), put back after the test; null: untouched
 
     @Override public Statement apply(Statement base, Description description) {
@@ -151,6 +153,7 @@ public final class GanimedeRule extends ExternalResource {
             Thread.currentThread().interrupt();
         }
         if (nightChanged) app.getSystemService(UiModeManager.class).setApplicationNightMode(UiModeManager.MODE_NIGHT_AUTO);
+        if (localesChanged) app.getSystemService(LocaleManager.class).setApplicationLocales(LocaleList.getEmptyLocaleList());
         if (densityChanged) Shell.run("wm density reset");
         if (fontScaleBefore != null) applyFontScale(fontScaleBefore);
         if (touchExplored) touchExploration(false);
@@ -180,6 +183,18 @@ public final class GanimedeRule extends ExternalResource {
         UiModeManager uiMode = app.getSystemService(UiModeManager.class);
         change("night mode " + night, () -> app.getResources().getConfiguration().isNightModeActive() == night, this::onConfiguration,
                 () -> uiMode.setApplicationNightMode(night ? UiModeManager.MODE_NIGHT_YES : UiModeManager.MODE_NIGHT_NO));
+    }
+
+    /**
+     * Sets the app's own languages (Settings › Apps › Language, Android 13+; the phone's again after the test) and returns once
+     * the app's configuration has them, before any activity launches: the languages the app's process then sees as the
+     * phone's (LocaleList's default, which Android sets again from the configuration at each activity launch).
+     */
+    void appLocales(LocaleList locales) {
+        localesChanged = true;
+        LocaleManager manager = app.getSystemService(LocaleManager.class);
+        change("app languages " + locales, () -> app.getResources().getConfiguration().getLocales().get(0).equals(locales.get(0)),
+                this::onConfiguration, () -> manager.setApplicationLocales(locales));
     }
 
     /**

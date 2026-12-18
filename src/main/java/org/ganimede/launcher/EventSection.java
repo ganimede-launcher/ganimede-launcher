@@ -26,6 +26,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -147,7 +148,8 @@ final class EventSection extends LinearLayout {
     /** Shows at most {@link EventList#rows} of the events, and returns how many. Rows with the same texts are kept: a time tick rebuilds nothing. */
     private int show(List<Agenda.Event> read, Runnable tap) {
         long now = System.currentTimeMillis();
-        SimpleDateFormat day = new SimpleDateFormat("EEE d", T.locale(c));
+        Locale l = T.locale(c);
+        SimpleDateFormat day = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "Ed"), l);
         List<CharSequence> texts = new ArrayList<>();
         List<String> descriptions = new ArrayList<>();
         for (int i = 0; i < EventList.rows(read.size()); i++) {

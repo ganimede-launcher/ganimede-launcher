@@ -468,6 +468,7 @@ final class Motion extends Dialog {
 
         Pull() {
             super(ui.a);
+            setVerticalScrollBarEnabled(false); // no flash on open (issue 294)
         }
 
         /** True once the finger has moved down past the touch slop with the content at its top. */

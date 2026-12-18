@@ -3,6 +3,7 @@ package org.ganimede.launcher;
 import org.ganimede.launcher.core.WidgetPages;
 import org.ganimede.launcher.core.WidgetSize;
 import org.ganimede.launcher.core.PanelFrame;
+import org.ganimede.launcher.core.Search;
 import android.app.Activity;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
@@ -344,7 +345,8 @@ final class Widgets {
             }
             Integer[] order = new Integer[names.size()];
             for (int i = 0; i < order.length; i++) order[i] = i;
-            Arrays.sort(order, (x, y) -> names.get(x).compareToIgnoreCase(names.get(y)));
+            java.util.Comparator<String> byName = Search.byName(T.locale(a));
+            Arrays.sort(order, (x, y) -> byName.compare(names.get(x), names.get(y)));
             List<AppWidgetProviderInfo> sorted = new ArrayList<>();
             Map<AppWidgetProviderInfo, String> labels = new HashMap<>();
             for (int i : order) { sorted.add(l.get(i)); labels.put(l.get(i), names.get(i)); }

@@ -200,6 +200,19 @@ public final class IconPickerFlow {
         });
     }
 
+    /** Issue 294 H2 (choice b): the icon picker's grid shows no vertical scroll bar. */
+    @Test
+    public void theIconGridShowsNoVerticalScrollBar() throws Exception {
+        assertTrue(ganimede.seed().commit());
+        ganimede.launchHome();
+        WidgetPanelKit.awaitHomeFocus();
+        onView(firstFavourite()).perform(longClick());
+        WidgetPanelKit.tapInSheet(R.id.menu_app_icon);
+        WidgetPanelKit.tapInSheet(R.id.menu_icon_builtin);
+        WidgetPanelKit.inFocusedDialog(R.id.icon_picker_grid)
+                .check(WidgetPanelKit.verticalScrollBar(false, "issue 294 H2: the icon picker's grid shows a vertical scroll bar"));
+    }
+
     /**
      * Issue 062: icons are decoded off the main thread while the grid scrolls. The grid jumps to its end in one layout
      * (GridView.setSelection, as onData scrolls): the cells that layout binds carry no icon yet, none decoded by getView on

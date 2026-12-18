@@ -91,7 +91,7 @@ final class Apps {
             Item it = read(c, null, um, info, info.getUser());
             if (it != null) out.add(it);
         }
-        out.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
+        out.sort(java.util.Comparator.comparing(it -> it.label, Search.byName(T.locale(c))));
         return out;
     }
 
@@ -515,15 +515,15 @@ final class Apps {
 
     /** Apps not hidden, A to Z by section letter; with smart sorting the most used first within each letter. */
     List<Item> visible() {
-        return visible(all, prefs, live);
+        return visible(all, prefs, live, T.locale(c));
     }
 
     /** The same for any list of apps (the Settings preview has its own); the launch counts are in {@code live}. */
-    static List<Item> visible(List<Item> all, SharedPreferences p, SharedPreferences live) {
+    static List<Item> visible(List<Item> all, SharedPreferences p, SharedPreferences live, java.util.Locale locale) {
         Set<String> hidden = p.getStringSet("hidden", Set.of());
         List<Item> shown = new ArrayList<>();
         for (Item it : all) if (!hidden.contains(it.key)) shown.add(it);
-        return Search.order(shown, it -> label(p, it), it -> live.getInt("use:" + it.key, 0), p.getBoolean("smart_sort", false));
+        return Search.order(shown, it -> label(p, it), it -> live.getInt("use:" + it.key, 0), p.getBoolean("smart_sort", false), locale);
     }
 
     /** An app's own shortcuts (dynamic and from its manifest); empty when this isn't the default home app. */

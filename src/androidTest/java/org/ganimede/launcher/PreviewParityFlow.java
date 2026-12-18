@@ -22,8 +22,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Issues 168 and 172: what Customize's preview draws is what the Home draws, same order, same places (as a fraction of
@@ -51,6 +54,29 @@ public final class PreviewParityFlow {
             InstrumentationRegistry.getInstrumentation().runOnMainSync(session::release);
             Notifications.listenerOff();
         }
+    }
+
+    /**
+     * Issue 292 F2: the clock styles' samples in Customize › Orologio › options speak the app's language, as the Home's clock
+     * does, never the phone's: each sample's accessibility text (read from its real ClockView) names today in that language.
+     * The app is set to a language the phone is not in, so the phone's language cannot pass for it.
+     */
+    @Test public void theClockStylesSamplesUseTheAppsLanguage() {
+        Locale app = Locale.getDefault().getLanguage().equals("it") ? Locale.ENGLISH : Locale.ITALIAN;
+        ganimede.seed().putString("lang", app.getLanguage()).commit();
+        settings = SettingsPress.openCustomize();
+        SettingsPress.pickTab(R.id.settings_brick_clock);
+        SettingsPress.openMore();
+        String today = new SimpleDateFormat("EEEE", app).format(new Date());
+        onView(withId(R.id.menu_sheet)).inRoot(WidgetPanelKit.dialogWith(R.id.menu_sheet)).check((sheet, missing) -> {
+            if (missing != null) throw missing;
+            List<ClockView> samples = WidgetPanelKit.descendants(sheet, ClockView.class);
+            assertTrue("fixture: the clock's options show the styles' samples", samples.size() > 1);
+            for (ClockView sample : samples) {
+                String read = String.valueOf(sample.createAccessibilityNodeInfo().getText());
+                assertTrue("F2: the «" + sample.style + "» sample names today «" + today + "», got «" + read + "»", read.contains(today));
+            }
+        });
     }
 
     /**

@@ -4,6 +4,7 @@ import static org.ganimede.launcher.Expect.eq;
 import static org.ganimede.launcher.Expect.yes;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class SearchTest {
@@ -11,7 +12,7 @@ public class SearchTest {
     private static final Search.Row SEPARATOR = new Search.Row(null, null, List.of());
 
     public static void testDrawerRowsPutsFoldersAfterEveryApp() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "B"));
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha", "Zulu"), Map.of("f1", "B"), Locale.ENGLISH);
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)),
                 new Search.Row("Z", null, List.of()), new Search.Row(null, null, List.of(1))),
                 rows.subList(0, 4), "spec 2: the letters and apps stay A, Alpha, Z, Zulu, the folder is not under letter B");
@@ -19,36 +20,36 @@ public class SearchTest {
     }
 
     public static void testDrawerRowsOrdersTheFoldersByNameAtTheBottom() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Zeta", "f2", "Beta", "f3", "alfa"));
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Zeta", "f2", "Beta", "f3", "alfa"), Locale.ENGLISH);
         List<String> ids = new java.util.ArrayList<>();
         for (Search.Row r : rows) if (r.folder() != null) ids.add(r.folder());
         eq(List.of("f3", "f2", "f1"), ids, "spec 8: alfa, Beta, Zeta, alphabetical by name, ignoring case");
     }
 
     public static void testDrawerRowsSeparatesTheFoldersWithARowOfTheirOwn() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Beta"));
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("f1", "Beta"), Locale.ENGLISH);
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0)), SEPARATOR,
                 new Search.Row(null, "f1", List.of())), rows, "spec 11: a line row between the last app and the folders, no title row");
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
-                Search.drawerRows(List.of("Alpha"), Map.of()), "no folder, no separator");
+                Search.drawerRows(List.of("Alpha"), Map.of(), Locale.ENGLISH), "no folder, no separator");
     }
 
     public static void testDrawerRowsLeavesTheButtonPopupOutOfTheList() {
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button", "f1", "Beta"));
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button", "f1", "Beta"), Locale.ENGLISH);
         for (Search.Row r : rows) yes(!"button".equals(r.folder()), "spec 10: the Ganimede button's pop-up has no row in the list");
         yes(rows.contains(new Search.Row(null, "f1", List.of())), "the other folder is still there");
         eq(List.of(new Search.Row("A", null, List.of()), new Search.Row(null, null, List.of(0))),
-                Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button")), "only the button's pop-up: no folder, no separator");
+                Search.drawerRows(List.of("Alpha"), Map.of("button", "Quick button"), Locale.ENGLISH), "only the button's pop-up: no folder, no separator");
     }
 
     public static void testDrawerRowsWithoutAppsHasNoSeparator() {
-        eq(List.of(new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Zeta")),
+        eq(List.of(new Search.Row(null, "f1", List.of())), Search.drawerRows(List.of(), Map.of("f1", "Zeta"), Locale.ENGLISH),
                 "spec 11: the line goes between the last app and the folders; with no app there is nothing above to separate");
     }
 
     public static void testDrawerRowsListsAFolderThatIsStillAFavouriteToo() {
         // spec 7: the list takes every folder id it is given (favourites are not asked); only the button's pop-up is dropped
-        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("fav", "Beta", "other", "Gamma"));
+        List<Search.Row> rows = Search.drawerRows(List.of("Alpha"), Map.of("fav", "Beta", "other", "Gamma"), Locale.ENGLISH);
         eq(List.of("fav", "other"), rows.stream().map(Search.Row::folder).filter(f -> f != null).toList(), "a favourite folder is at the bottom too");
     }
 
@@ -89,7 +90,7 @@ public class SearchTest {
     }
 
     private static List<Search.Row> rowsOf(Search.Shown what, List<String> apps, List<String> favourites) {
-        return Search.drawerRows(what == Search.Shown.FOLDERS ? List.of() : apps, Search.foldersFor(what, USER_FOLDERS, favourites));
+        return Search.drawerRows(what == Search.Shown.FOLDERS ? List.of() : apps, Search.foldersFor(what, USER_FOLDERS, favourites), Locale.ENGLISH);
     }
 
     public static void testTheUsersEmptySearchListsOnlyTheFolderThatIsNotAFavourite() {
@@ -117,7 +118,7 @@ public class SearchTest {
     }
 
     // Issue 236. API asked of the dev: Search.recentlyInstalled(Shown what, List<Long> firstInstall, List<Boolean> system,
-    // List<Boolean> personal, List<String> names, long now): for the visible apps (one entry per row), the indexes of those in the empty search's
+    // List<Boolean> personal, List<String> names, long now, Locale.ENGLISH): for the visible apps (one entry per row), the indexes of those in the empty search's
     // section "Recently installed apps", newest first, ties by name ignoring case, at most 5 (a core constant); first install in
     // [install, install + 7 x 24 h), never a FLAG_SYSTEM app nor one of another profile (spec 10), a time of 0 or in the future never.
     private static final long NOW = 1_000_000_000_000L, D = 86_400_000L, H = 3_600_000L;
@@ -125,7 +126,7 @@ public class SearchTest {
     /** The names of the apps recentlyInstalled picks, in its order; personal: the app is of the personal profile (spec 10). */
     private static List<String> recent(Search.Shown what, List<String> names, List<Long> installed, List<Boolean> system, List<Boolean> personal) {
         List<String> out = new java.util.ArrayList<>();
-        for (int i : Search.recentlyInstalled(what, installed, system, personal, names, NOW)) out.add(names.get(i));
+        for (int i : Search.recentlyInstalled(what, installed, system, personal, names, NOW, Locale.ENGLISH)) out.add(names.get(i));
         return out;
     }
 
@@ -200,7 +201,7 @@ public class SearchTest {
     // Spec 1, 3, 5 (a guard, green today): with no app, drawerRows is the folders by name, without the button's, no line.
     public static void testDrawerRowsWithoutAppsListsEveryFolderByNameWithoutTheButton() {
         eq(List.of(new Search.Row(null, "alfa", List.of()), new Search.Row(null, "zeta", List.of())),
-                Search.drawerRows(List.of(), Map.of("zeta", "Zeta", "alfa", "Alfa", "button", "Ganimede")),
+                Search.drawerRows(List.of(), Map.of("zeta", "Zeta", "alfa", "Alfa", "button", "Ganimede"), Locale.ENGLISH),
                 "Alfa, Zeta; the button's pop-up out; no line row above them");
     }
 
@@ -291,15 +292,39 @@ public class SearchTest {
     public static void testOrderIsLetterThenMostUsedThenName() {
         Map<String, Integer> uses = Map.of("Bank", 1, "Camera", 9, "Calendar", 2, "apple", 0, "7zip", 50, "Éclair", 3);
         List<String> apps = List.of("Camera", "Bank", "7zip", "Calendar", "Éclair", "apple");
-        eq(List.of("7zip", "apple", "Bank", "Calendar", "Camera", "Éclair"), Search.order(apps, s -> s, uses::get, false),
+        eq(List.of("7zip", "apple", "Bank", "Calendar", "Camera", "Éclair"), Search.order(apps, s -> s, uses::get, false, Locale.ENGLISH),
                 "not smart: by section letter (# first), then name ignoring case, use counts ignored");
-        eq(List.of("7zip", "apple", "Bank", "Camera", "Calendar", "Éclair"), Search.order(apps, s -> s, uses::get, true),
+        eq(List.of("7zip", "apple", "Bank", "Camera", "Calendar", "Éclair"), Search.order(apps, s -> s, uses::get, true, Locale.ENGLISH),
                 "smart: a letter's most used first (Camera before Calendar)");
-        eq(List.of("Cab", "Cob"), Search.order(List.of("Cob", "Cab"), s -> s, s -> 4, true), "equal use: by name");
-        eq(List.of("Cab", "Cob"), Search.order(List.of("Cob", "Cab"), s -> s, s -> 0, true), "unused: by name");
-        eq(List.of("apple", "Bank", "Cab"), Search.order(List.of("Cab", "Bank", "apple"), s -> s, s -> 0, false), "A to Z ignoring case across letters");
-        eq(List.of("Cab", "cab"), Search.order(List.of("Cab", "cab"), s -> s, s -> 0, false), "the same name ignoring case: the order given stays");
-        eq(List.of("cab", "Cab"), Search.order(List.of("cab", "Cab"), s -> s, s -> 0, true), "also with smart sorting and equal use");
+        eq(List.of("Cab", "Cob"), Search.order(List.of("Cob", "Cab"), s -> s, s -> 4, true, Locale.ENGLISH), "equal use: by name");
+        eq(List.of("Cab", "Cob"), Search.order(List.of("Cob", "Cab"), s -> s, s -> 0, true, Locale.ENGLISH), "unused: by name");
+        eq(List.of("apple", "Bank", "Cab"), Search.order(List.of("Cab", "Bank", "apple"), s -> s, s -> 0, false, Locale.ENGLISH), "A to Z ignoring case across letters");
+        eq(List.of("Cab", "cab"), Search.order(List.of("Cab", "cab"), s -> s, s -> 0, false, Locale.ENGLISH), "the same name ignoring case: the order given stays");
+        eq(List.of("cab", "Cab"), Search.order(List.of("cab", "Cab"), s -> s, s -> 0, true, Locale.ENGLISH), "also with smart sorting and equal use");
+    }
+
+    // Issue 292 F3: within a letter names go in the alphabet's order (java.text.Collator), an accented letter with its base
+    // letter: compareToIgnoreCase compares UTF-16 codes, so é (U+00E9) came after w and «Télérama» after «Twitter».
+    private static final List<String> T_NAMES = List.of("Twitter", "Télérama", "Tasker");
+    private static final List<String> T_ORDER = List.of("Tasker", "Télérama", "Twitter");
+
+    public static void testAccentsSortWithTheirLetter() {
+        eq(T_ORDER, Search.order(T_NAMES, s -> s, s -> 0, false, Locale.ENGLISH), "F3: the A-Z list puts Télérama between Tasker and Twitter, é with e");
+    }
+
+    public static void testSmartSortingWithEqualUseSortsAccentsWithTheirLetter() {
+        eq(T_ORDER, Search.order(T_NAMES, s -> s, s -> 4, true, Locale.ENGLISH), "F3: smart sorting, equal use: Télérama between Tasker and Twitter");
+    }
+
+    public static void testRecentAppsInstalledTogetherSortAccentsWithTheirLetter() {
+        eq(T_ORDER, recent(T_NAMES, List.of(NOW - D, NOW - D, NOW - D)),
+                "F3: three apps installed at the same time in the recent apps: Télérama between Tasker and Twitter");
+    }
+
+    public static void testFoldersSortAccentsWithTheirLetter() {
+        List<String> folders = new java.util.ArrayList<>();
+        for (Search.Row r : Search.drawerRows(List.of(), Map.of("f1", "Twitter", "f2", "Télérama", "f3", "Tasker"), Locale.ENGLISH)) folders.add(r.folder());
+        eq(List.of("f3", "f2", "f1"), folders, "F3: the folders at the end of the list: Tasker, Télérama, Twitter");
     }
 
     public static void testContactsShowAllAfterFive() {

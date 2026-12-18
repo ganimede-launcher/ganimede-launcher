@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The forecast pop-up's content «a schede» (issue 202): the header under the title, the main block, the «Next hours» and
@@ -230,7 +231,8 @@ final class Forecast {
         LinearLayout card = card(R.id.forecast_days, ui.tr("Days"));
         List<View> names = new ArrayList<>(), syms = new ArrayList<>(), rains = new ArrayList<>(), mins = new ArrayList<>(), maxs = new ArrayList<>();
         Calendar c = Calendar.getInstance();
-        SimpleDateFormat dayName = new SimpleDateFormat("EEE d", T.locale(ui.a));
+        Locale l = T.locale(ui.a);
+        SimpleDateFormat dayName = new SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, "Ed"), l);
         for (int i = today; i < days.length(); i++, c.add(Calendar.DAY_OF_MONTH, 1)) {
             JSONObject d = days.optJSONObject(i);
             if (d == null) continue; // a day Breezy sent broken

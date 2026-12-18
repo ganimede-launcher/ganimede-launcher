@@ -266,7 +266,7 @@ final class SettingsBadge {
         Map<String, Apps.Item> byKey = new HashMap<>();
         List<String> keys = new ArrayList<>();
         SharedPreferences live = Prefs.live(kit.activity());
-        for (Apps.Item it : Apps.visible(apps, kit.prefs(), live)) {
+        for (Apps.Item it : Apps.visible(apps, kit.prefs(), live, T.locale(kit.activity()))) {
             byKey.put(it.key, it);
             keys.add(it.key);
         }

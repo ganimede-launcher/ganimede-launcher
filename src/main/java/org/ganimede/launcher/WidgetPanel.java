@@ -534,6 +534,7 @@ final class WidgetPanel {
         };
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(kit.box);
         ui.ask().setTitle(ui.tr("Settings")).setView(scroll).setNegativeButton(ui.tr("Close"), null).show();
     }

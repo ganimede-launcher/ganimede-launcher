@@ -340,7 +340,7 @@ public class ClockView extends View {
     public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
         super.onInitializeAccessibilityNodeInfo(info);
         Calendar now = Calendar.getInstance();
-        info.setText(ClockText.a11y(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), h24, fmt("EEEE", now), fmt("MMMM d", now)));
+        info.setText(ClockText.a11y(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), h24, fmt("EEEE", now), fmt(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMMd"), now)));
         if (outlook != null && drawsDate()) {
             info.addAction(new AccessibilityNodeInfo.AccessibilityAction(ACTION_OPEN_DATE, T.t(getContext(), ClockText.dateTarget(outlook.opensAgenda()) == ClockText.DateTarget.AGENDA ? "Open agenda" : "Open calendar")));
         }
@@ -380,7 +380,7 @@ public class ClockView extends View {
                 clockRect(c, bounds, x, base - 40 * d, x + 2 * d, base);
                 text(16, true);
                 clockDateText(c, bounds, dateBounds, fmt("EEEE", now), x + 12 * d, base - 22 * d);
-                clockDateText(c, bounds, dateBounds, fmt("d MMMM", now), x + 12 * d, base - 2 * d);
+                clockDateText(c, bounds, dateBounds, fmt(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMMd"), now), x + 12 * d, base - 2 * d);
                 break;
             }
             case "words": {
@@ -438,7 +438,7 @@ public class ClockView extends View {
                 clockText(c, bounds, digits, x0, h - 8 * d);
                 text(22, true);
                 p.setLetterSpacing(0.05f);
-                clockDateRotatedText(c, bounds, dateBounds, fmt("EEEE, MMMM d", now).toUpperCase(locale),
+                clockDateRotatedText(c, bounds, dateBounds, fmt(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEEMMMMd"), now).toUpperCase(locale),
                         24 * d, h - 12 * d, -90);
                 p.setLetterSpacing(0);
                 break;

@@ -433,6 +433,7 @@ final class Folders {
         };
         draw[0].run();
         ScrollView scroll = new ScrollView(ui.a);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(kit.box);
         ui.ask().setTitle(ui.tr("Customise folder")).setView(scroll)
                 .setNeutralButton(ui.tr("Use the defaults"), (d, w) -> own.put(null, FolderSheet.ALL))
@@ -881,6 +882,7 @@ final class Folders {
         list.setOrientation(LinearLayout.VERTICAL);
         ScrollView scroll = new ScrollView(ui.a);
         scroll.setId(R.id.folder_scroll);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(list);
         Card box = new Card(ui.a, scroll, ui.dp(24), window(ui), maxRows, button);
         box.setId(R.id.folder_card);
