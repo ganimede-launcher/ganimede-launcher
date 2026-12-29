@@ -2,12 +2,14 @@ package org.ganimede.launcher;
 
 import android.app.AlarmManager;
 import android.app.Notification;
+import android.app.KeyguardManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.PowerManager;
 
 /**
  * Usage breaker: after an app chosen in settings has been open for a while without coming back home,
@@ -31,6 +33,8 @@ public class BreakReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context c, Intent i) {
+        // screen off or locked: nobody is on the app, that is a break already (issue 305)
+        if (!c.getSystemService(PowerManager.class).isInteractive() || c.getSystemService(KeyguardManager.class).isKeyguardLocked()) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, T.t(c, "Break reminders"), NotificationManager.IMPORTANCE_DEFAULT));
         PendingIntent home = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
