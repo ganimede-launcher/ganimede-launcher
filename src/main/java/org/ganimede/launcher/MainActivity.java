@@ -249,6 +249,9 @@ public class MainActivity extends Activity implements Actions.Home {
         folders = new Folders(ui, sheets, layout, apps, entries, widgets, icons, this::refreshAll,
                 (entry, folder) -> menus.forEntry(entry, folder));
         widgets.room(folders::roomFor);
+        root.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> { // a turn: an open folder is fitted to the Home's new size
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) v.post(folders::reshowIfChanged);
+        });
         menus = new Menus(ui, sheets, layout, apps, entries, launcher, launcherApps, folders, icons, notices, this::refreshAll, () -> listMode);
         media = new MediaRows(ui, apps, launcher, handler);
         list = new AppList(ui, apps, layout, entries, launcher, handler, () -> listMode,
@@ -520,6 +523,7 @@ public class MainActivity extends Activity implements Actions.Home {
         if (builtAtUiMode != config.uiMode) { // the interface is drawn in the palette of the theme it was built for; a rotation keeps dialogs as they are
             Motion.dismissThemed();
             sheets.reshow();
+            widgets.themeChanged();
             refreshAll();
         } else {
             folders.reshowIfChanged();

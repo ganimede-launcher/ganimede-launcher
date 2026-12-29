@@ -42,6 +42,9 @@ final class WidgetColumn {
         /** Saves {@code cell} dropped at {@code y} px in its column; its new slot there, or -1 when nothing changed. */
         int reorder(FrameLayout cell, float y);
 
+        /** {@code cell} dropped at {@code y} px in {@code content}, another column of the same owner. */
+        default void moveTo(FrameLayout cell, View content, float y) { }
+
         /** Gives the widget the handle's height for a finger at {@code requestedDp}; saves it when {@code save}. */
         void resize(FrameLayout cell, int requestedDp, boolean save);
 
@@ -64,6 +67,7 @@ final class WidgetColumn {
     FrameLayout editing;
     /** A finger is on the height handle. */
     boolean resizing;
+    private FrameLayout dragged; // the cell in the air: any of this owner's columns takes it, never another owner's
     private View handle;    // the edited cell's height handle
     private int controlsPx; // how far in from the cell's top end its controls reach
 
@@ -72,7 +76,7 @@ final class WidgetColumn {
         this.owner = owner;
     }
 
-    /** An empty column, for {@link #cell}s. */
+    /** An empty column, for {@link #cell}s; an owner with several (pages) can move a cell between them. */
     LinearLayout content() {
         return new EditableContent();
     }
@@ -232,6 +236,7 @@ final class WidgetColumn {
     }
 
     private void drag(FrameLayout cell) {
+        dragged = cell;
         owner.dragging(true);
         if (cell.startDragAndDrop(ClipData.newPlainText("widget", (String) cell.getTag()), new View.DragShadowBuilder(cell), cell, 0))
             cell.setAlpha(0.25f);
@@ -261,12 +266,15 @@ final class WidgetColumn {
                 setLayoutTransition(transition);
             }
             setOnDragListener((v, event) -> {
-                if (!(event.getLocalState() instanceof FrameLayout source) || source.getParent() != this) return false;
+                if (!(event.getLocalState() instanceof FrameLayout source) || source != dragged) return false;
                 if (event.getAction() == DragEvent.ACTION_DROP) {
                     float y = event.getY();
                     // Let the framework finish the drag before reparenting its source.
-                    post(() -> reorder(source, y));
-                } else if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) source.setAlpha(1); // nothing rebuilds a folder's column
+                    post(() -> { if (source.getParent() == this) reorder(source, y); else owner.moveTo(source, this, y); });
+                } else if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+                    source.setAlpha(1); // nothing rebuilds a folder's column
+                    dragged = null;
+                }
                 return true;
             });
             detector = new GestureDetector(ui.a, new GestureDetector.SimpleOnGestureListener() {

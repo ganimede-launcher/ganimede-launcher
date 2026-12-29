@@ -72,6 +72,11 @@ final class WidgetPanel {
 
             @Override public int reorder(FrameLayout cell, float y) { return WidgetPanel.this.reorder(cell, y); }
 
+            @Override public void moveTo(FrameLayout cell, View content, float y) {
+                if (panel != null) drop(cell, pagesRow.indexOfChild((View) content.getParent()) - 1, // the first child is the dismiss page
+                        Math.round(y / ui.a.getResources().getDisplayMetrics().density));
+            }
+
             @Override public void resize(FrameLayout cell, int requestedDp, boolean save) { WidgetPanel.this.resize(cell, requestedDp, save); }
 
             @Override public void remove(FrameLayout cell) { confirmRemove(cell); }
@@ -372,13 +377,23 @@ final class WidgetPanel {
         column.setHeightDp(cell, WidgetPages.shownHeight(height, Math.max(1, room - others)));
         if (save) {
             layout.resizeStackWidget((String) cell.getTag(), height);
+            shownPages = WidgetPages.resize(shownPages, (String) cell.getTag(), height); // a drop reads the heights from here
             if (height + others > room) rebuild();
         }
     }
 
     private void move(View cell, int direction) {
+        if (panel == null) return; // closed as the finger let go
         focusWidget = (String) cell.getTag();
         layout.moveStackWidget(focusWidget, direction, naturalHeights, capacityDp);
+        rebuild();
+    }
+
+    /** A widget dropped on the shown page {@code page}, {@code dropY} dp down its content. */
+    private void drop(View cell, int page, int dropY) {
+        if (panel == null || page < 0) return; // closed, or built again, as the finger let go
+        focusWidget = (String) cell.getTag();
+        layout.dropStackWidget(shownPages, focusWidget, page, dropY, naturalHeights, capacityDp);
         rebuild();
     }
 
@@ -457,10 +472,14 @@ final class WidgetPanel {
         rebuild();
     }
 
-    /** A drag at either edge previews the neighbouring page; dropping uses the same rule as the move buttons. */
+    /**
+     * A drag at either edge shows the neighbouring page; dropped on the strip, the widget goes last on the page on screen.
+     * With no page further that way it moves as with the buttons: into a new page.
+     */
     private View edgeStrip(int direction) {
         View strip = new View(ui.a);
         strip.setVisibility(View.GONE); // shown only while a widget is dragged, before the drag starts so it hears of it
+        boolean[] turned = new boolean[1]; // this visit to the edge brought another page
         strip.setOnDragListener((v, e) -> {
             if (!(e.getLocalState() instanceof FrameLayout dragged)) return false;
             switch (e.getAction()) {
@@ -468,11 +487,17 @@ final class WidgetPanel {
                 case DragEvent.ACTION_DRAG_EXITED: v.setBackgroundColor(Colors.alpha(ui.accent, 0x40)); break;
                 case DragEvent.ACTION_DRAG_ENTERED:
                     v.setBackgroundColor(Colors.alpha(ui.accent, 0xA0));
+                    int before = currentPage;
                     showPage(currentPage + direction);
+                    turned[0] = currentPage != before;
                     break;
                 case DragEvent.ACTION_DROP:
                     // Finish the system drag before replacing its source view's parent.
-                    v.post(() -> move(dragged, direction));
+                    boolean elsewhere = turned[0] || WidgetPages.shownPageOf(shownPages, (String) dragged.getTag()) != currentPage;
+                    v.post(() -> {
+                        if (elsewhere) drop(dragged, currentPage, Integer.MAX_VALUE);
+                        else move(dragged, direction);
+                    });
                     break;
                 case DragEvent.ACTION_DRAG_ENDED:
                     v.setVisibility(View.GONE);

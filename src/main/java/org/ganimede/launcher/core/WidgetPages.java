@@ -32,13 +32,7 @@ public final class WidgetPages {
             Widget source = null;
             for (Widget widget : page) if (widget.id.equals(id)) { source = widget; break; }
             if (source == null) continue;
-            long top = 0;
-            int slot = 0;
-            for (Widget widget : page) {
-                int height = heightOf(widget, naturalHeights);
-                if (widget != source && 2L * dropY >= 2 * top + height) slot++;
-                top += height;
-            }
+            int slot = slotAt(page, source, dropY, naturalHeights);
             page.remove(source);
             page.add(slot, source);
             break;
@@ -212,6 +206,52 @@ public final class WidgetPages {
             }
         }
         return out;
+    }
+
+    /**
+     * Moves a widget, with its height, to the shown page {@code page} (of {@link #spill}), at {@code dropY} dp among its
+     * widgets, when it fits there; else into a new page beside it, on the side it comes from. A page emptied by the move goes.
+     * A saved page shown in parts is saved in those parts when the widget leaves or enters it: else it would flow back.
+     */
+    public static List<List<Widget>> moveTo(List<List<Widget>> pages, List<List<Widget>> shown, String id, int page, int dropY,
+                                            Map<String, Integer> naturalHeights, int capacity) {
+        int from = shownPageOf(shown, id);
+        if (from < 0 || page < 0 || page >= shown.size()) return copy(pages);
+        List<Widget> target = shown.get(page);
+        if (from == page) return reorderShownPage(pages, target, reorderAt(List.of(target), id, dropY, naturalHeights).get(0));
+        int slot = slotAt(target, null, dropY, naturalHeights);
+        String beside = target.get(slot < target.size() ? slot : slot - 1).id; // the neighbour it goes before, or after when last
+        List<List<Widget>> out = new ArrayList<>();
+        for (List<Widget> saved : pages) {
+            List<List<Widget>> one = List.of(saved);
+            boolean touched = shownPageOf(one, id) == 0 || shownPageOf(one, beside) == 0;
+            out.addAll(touched ? spill(one, naturalHeights, capacity) : copy(one));
+        }
+        int source = shownPageOf(out, id), to = shownPageOf(out, beside);
+        if (source < 0 || to < 0) return copy(pages); // saved since it was drawn
+        Widget moved = null;
+        for (Widget widget : out.get(source)) if (widget.id.equals(id)) moved = widget;
+        out.get(source).remove(moved);
+        List<Widget> destination = out.get(to);
+        if (fits(destination, moved, naturalHeights, capacity)) {
+            int at = 0;
+            while (!destination.get(at).id.equals(beside)) at++;
+            destination.add(slot < target.size() ? at : at + 1, moved);
+        } else out.add(from > page ? to + 1 : to, new ArrayList<>(List.of(moved)));
+        out.removeIf(List::isEmpty);
+        return out;
+    }
+
+    /** The slot for a drop at {@code dropY} dp: past every widget but {@code source} whose midpoint is above it. */
+    private static int slotAt(List<Widget> page, Widget source, int dropY, Map<String, Integer> naturalHeights) {
+        long top = 0;
+        int slot = 0;
+        for (Widget widget : page) {
+            int height = heightOf(widget, naturalHeights);
+            if (widget != source && 2L * dropY >= 2 * top + height) slot++;
+            top += height;
+        }
+        return slot;
     }
 
     /** The height a widget takes: its chosen one, else its natural one (0 when unknown). */

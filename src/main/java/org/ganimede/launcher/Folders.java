@@ -23,6 +23,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowMetrics;
 import android.widget.EditText;
@@ -68,7 +69,7 @@ final class Folders {
     private FrameLayout popupRoot; // its root, whose card is made again by a rebuild (the list keeps its scroll position)
     private String popupId;        // its folder
     private Set<String> popupLook; // what it shows of each entry (see looks)
-    private int popupIcon;         // its icons' size in dp, kept by a rebuild as the window keeps its width
+    private int popupIcon;         // its icons' size in dp
     private FolderDrag popupDrag;  // its icons' touch handling: no rebuild under a finger
     private WidgetColumn popupColumn; // its widgets (null: none, or the button's), the one being resized
     private int resizeLimit;       // the dp the widget being resized can reach (resizeStarts): its height and the folder's free room
@@ -273,6 +274,8 @@ final class Folders {
             return it == null ? null : FolderOrder.drawnIcon(it.picked, it.installed);
         }));
         out.add("background " + look(f).color()); // a day/night change of the system repaints an open pop-up
+        out.add("night " + ui.systemDark()); // its widgets' colours (issue 302)
+        out.add("room " + ui.a.getResources().getDisplayMetrics().widthPixels + "x" + window(ui)); // a turn fits it again (issue 304)
         return out;
     }
 
@@ -289,13 +292,20 @@ final class Folders {
         if (!popup.getWindow().getDecorView().hasWindowFocus()) return;
         if (popupDrag.busy() || popupColumn != null && popupColumn.resizing || looks(popupId).equals(popupLook)) return;
         String focused = popupDrag.focused();
+        Object resized = popupColumn == null || popupColumn.editing == null ? null : popupColumn.editing.getTag();
         int scrolled = scroll(popupRoot).getScrollY();
         FrameLayout root = popupRoot; // the same window: only what it holds is made again
         // first: removing the card under a lifting finger sends its icon ACTION_CANCEL, whose FolderDrag.lifted calls back
         // here; seeing the new look it returns, instead of adding a second card
         popupLook = looks(popupId);
         release(root);
+        JSONObject f = layout.folder(popupId);
+        popupIcon = popupIcon(ui, value(Knob.ICON, f), look(f).columns());
+        ViewGroup.LayoutParams size = root.getLayoutParams();
+        size.width = FolderLook.cardWidth(ui.a.getResources().getDisplayMetrics().widthPixels);
+        root.setLayoutParams(size);
         root.addView(card(popupId, popupIcon, new Dialog[]{popup}, popupId.equals("button")), new FrameLayout.LayoutParams(-1, -2));
+        if (resized != null && popupColumn != null && root.findViewWithTag(resized) instanceof FrameLayout cell) popupColumn.edit(cell, List.of());
         ScrollView scroller = scroll(root);
         SettingsKit.afterLayout(scroller, () -> scroller.scrollTo(0, scrolled)); // before the first frame: laid out, its rows are there to scroll
         if (focused != null) popupDrag.focus(focused);

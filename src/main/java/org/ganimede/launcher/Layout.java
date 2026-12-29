@@ -139,6 +139,10 @@ final class Layout {
         saveWidgetPages(WidgetPages.moveToNeighbour(widgetPages(), id, direction, naturalHeights, capacity));
     }
 
+    void dropStackWidget(List<List<WidgetPages.Widget>> shown, String id, int page, int dropY, java.util.Map<String, Integer> naturalHeights, int capacity) {
+        saveWidgetPages(WidgetPages.moveTo(widgetPages(), shown, id, page, dropY, naturalHeights, capacity));
+    }
+
     /** A displayed page can be part of a spilled saved page: replace only its own slots. */
     void reorderStackWidgets(List<WidgetPages.Widget> before, List<WidgetPages.Widget> after) {
         saveWidgetPages(WidgetPages.reorderShownPage(widgetPages(), before, after));

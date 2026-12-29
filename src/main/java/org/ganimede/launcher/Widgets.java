@@ -121,6 +121,9 @@ final class Widgets {
         }
     }
 
+    /** The theme changed: a provider's day and night colours are read when its view is made, so the next use makes new ones (issue 302). */
+    void themeChanged() { views.clear(); }
+
     /** Sets the room check every widget added to a folder passes, before it takes an id and once it is set up. */
     void room(BiPredicate<String, Integer> check) {
         room = check;
