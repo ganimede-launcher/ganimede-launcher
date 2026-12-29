@@ -254,6 +254,9 @@
     <item type="id" name="settings_hidden_none" />
     <item type="id" name="settings_permission_calendar" />
     <item type="id" name="settings_permission_contacts" />
+    <item type="id" name="contact_call" />
+    <item type="id" name="contact_message" />
+    <item type="id" name="contact_email" />
     <item type="id" name="settings_permission_home" />
     <item type="id" name="settings_permission_notifications" />
     <item type="id" name="settings_app_info" />

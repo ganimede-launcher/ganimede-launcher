@@ -60,11 +60,11 @@ final class AppList {
         final List<Button> buttons = new ArrayList<>(); // small action buttons on the right
         Extra(String glyph, String label, Runnable action) { this(View.NO_ID, glyph, label, action); }
         Extra(int id, String glyph, String label, Runnable action) { this.id = id; this.glyph = glyph; this.label = label; this.action = action; }
-        Extra button(String glyph, String description, Runnable r) { buttons.add(new Button(glyph, description, r)); return this; }
+        Extra button(int id, String glyph, String description, Runnable r) { buttons.add(new Button(id, glyph, description, r)); return this; }
     }
 
     /** A glyph-only button, so TalkBack reads its description ("Call Anna") instead of the glyph. */
-    private record Button(String glyph, String description, Runnable action) {}
+    private record Button(int id, String glyph, String description, Runnable action) {}
 
     /** The line between the last app and the folders. */
     private static final Object DIVIDER = new Object();
@@ -428,6 +428,7 @@ final class AppList {
         row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         for (Button button : e.buttons) {
             TextView b = ui.text(20, false);
+            b.setId(button.id());
             b.setGravity(Gravity.CENTER);
             b.setText(button.glyph());
             b.setContentDescription(button.description());

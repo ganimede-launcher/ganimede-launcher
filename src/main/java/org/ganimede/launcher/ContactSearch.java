@@ -131,10 +131,10 @@ final class ContactSearch {
             // Contact actions: call, message, email in one tap (the dialer opens; no calling permission).
             String phone = data.get(ids.get(i) + "|" + Phone.CONTENT_ITEM_TYPE), mail = data.get(ids.get(i) + "|" + Email.CONTENT_ITEM_TYPE);
             if (phone != null) {
-                e.button("✆", ui.f("Call %s", name), () -> ui.open(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone)))));
-                e.button("✉", ui.f("Message %s", name), () -> ui.open(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))));
+                e.button(R.id.contact_call, "✆", ui.f("Call %s", name), () -> ui.open(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(phone)))));
+                e.button(R.id.contact_message, "✉", ui.f("Message %s", name), () -> ui.open(new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(phone)))));
             }
-            if (mail != null) e.button("@", ui.f("Email %s", name), () -> ui.open(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(mail, "@")))));
+            if (mail != null) e.button(R.id.contact_email, "@", ui.f("Email %s", name), () -> ui.open(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + Uri.encode(mail, "@")))));
             people.add(e);
         }
         return new Hits(count, people);
@@ -185,7 +185,7 @@ final class ContactSearch {
     }
 
     /**
-     * The first phone number and email of each contact (data1, primary first), keyed "id|mimetype": one query for up to
+     * The first phone number and email of each contact (data1; the person's default first, then an account's main one), keyed "id|mimetype": one query for up to
      * 500 of them instead of two per contact (SQLite takes at most 999 parameters before Android 11).
      */
     private Map<String, String> contactData(List<Long> all, CancellationSignal signal) {
@@ -200,7 +200,7 @@ final class ContactSearch {
             try (Cursor d = ui.a.getContentResolver().query(ContactsContract.Data.CONTENT_URI,
                     new String[]{ContactsContract.Data.CONTACT_ID, ContactsContract.Data.MIMETYPE, ContactsContract.Data.DATA1},
                     ContactsContract.Data.CONTACT_ID + " IN (" + in + ") AND " + ContactsContract.Data.MIMETYPE + " IN (?,?)",
-                    args, ContactsContract.Data.IS_PRIMARY + " DESC", signal)) {
+                    args, ContactsContract.Data.IS_SUPER_PRIMARY + " DESC, " + ContactsContract.Data.IS_PRIMARY + " DESC", signal)) {
                 while (d != null && d.moveToNext()) {
                     String k = d.getLong(0) + "|" + d.getString(1);
                     if (!first.containsKey(k)) first.put(k, d.getString(2));
