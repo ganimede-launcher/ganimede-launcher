@@ -280,11 +280,6 @@ final class Entries {
 
     /** Updates only the unread badge and newest-message preview of every live app entry. */
     void refreshNotifications() {
-        if (!NotifService.link.connected()) {
-            Log.i("Ganimede", "badges not shown: listener not connected"); // the e2e suite reads the badge lines (09-notices)
-            notificationViews.clear();
-            return;
-        }
         // Each entry read once; only the rows whose count or newest message differ from what that row drew are redrawn.
         Map<String, NotificationDiff.Row> now = new HashMap<>();
         Map<String, StatusBarNotification> latestOf = new HashMap<>();
@@ -317,7 +312,8 @@ final class Entries {
             StatusBarNotification latest = latestOf.get(row.entry);
             if (latest != null) row.messages.addView(notices.bubble(latest, row.app, count, row.accent));
         }
-        Log.i("Ganimede", "badges shown " + shown);
+        // the e2e suite reads these lines (09-notices); not connected, every count is 0 and the badges drawn before go (issue 301)
+        Log.i("Ganimede", NotifService.link.connected() ? "badges shown " + shown : "badges not shown: listener not connected");
     }
 
     /** What a row shows for a count and its newest notification (null: none), as compared by NotificationDiff. */
