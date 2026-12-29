@@ -10,6 +10,8 @@ import android.util.Log;
 /** Receives Breezy Weather's shared weather (enable "Ganimede" in Breezy's Gadgetbridge data sharing). */
 public class BreezyReceiver extends BroadcastReceiver {
     private static final String ACTION = "nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER";
+    /** Any app can send this. Breezy sends every hour it has: sixteen days are about 75 000 characters (issue 299). */
+    private static final int MAX_CHARS = 256 * 1024;
     private static final Object IMPORT_LOCK = new Object();
     private static Import next;
     private static boolean importing;
@@ -38,7 +40,7 @@ public class BreezyReceiver extends BroadcastReceiver {
         } catch (RuntimeException bad) {
             return;
         }
-        if (json == null || json.length() > 64 * 1024) return;
+        if (json == null || json.length() > MAX_CHARS) return;
         Import dropped;
         synchronized (IMPORT_LOCK) {
             dropped = next;
