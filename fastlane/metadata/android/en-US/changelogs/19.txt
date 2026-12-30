@@ -1,0 +1,10 @@
+- Drag a widget to another page of the panel and it stays there.
+- Widgets follow the light and dark theme at once.
+- Weather: a new city in Breezy Weather shows up on the Home.
+- The wallpaper blur is steady when you return to the Home.
+- Work profile apps in gestures, folders and the Ganimede button.
+- Dates in your language's own format.
+- Call uses the contact's default number.
+- No break reminder with the screen off.
+
+All changes: CHANGELOG.md on GitHub.

@@ -5,6 +5,36 @@ All notable user-facing changes to Ganimede Launcher. The format follows
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-30
+
+### Added
+- Work profile apps can be chosen for gestures, the Ganimede button, folders, hidden apps and the notification summary.
+- Settings: Android's Back preview, and Back goes up one page at a time.
+
+### Changed
+- Dates follow your language and region, and app names with accents are in the right alphabetical place.
+- The Home stops updating while you are in another app.
+- A long press vibrates once, and not at all if touch vibration is off.
+
+### Fixed
+- Widgets: you can drag one to another page of the panel and it stays there.
+- Widgets change colour as soon as you switch between the light and dark theme.
+- Weather: changing city in Breezy Weather could leave the old one on the Home.
+- The wallpaper blur no longer disappears and comes back each time you return to the Home.
+- Status bar icons can be read on light wallpapers, and the Home stays clear of the camera hole.
+- Letters: a tap followed by a scroll no longer locks the screen, and a letter no longer opens the clock hidden under it.
+- An open folder fits the screen after you turn the phone.
+- Search: Call and Message use the contact's default number.
+- Notification counts go away when you remove Ganimede's notification access.
+- Tapping the date works again after you refused calendar access twice: it takes you to the permission.
+- Repeating events in the agenda open on the right day.
+- The break reminder no longer arrives with the screen off or locked.
+- Uninstalled apps leave every list, and renamed apps keep their new name everywhere.
+
+### Security
+- Restoring a backup never turns on web suggestions or photo search: you have to allow them yourself.
+- A huge icon pack can no longer crash the Home.
+
 ## [0.0.21] - 2026-12-13
 
 ### Changed

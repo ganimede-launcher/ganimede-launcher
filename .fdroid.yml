@@ -39,9 +39,22 @@ Builds:
     build: python3 -I tools/icons/pack.py $$Arcticons$$ src/main/assets/icons.bin
       $$AndroidAppCategories$$
 
+  - versionName: 0.0.22
+    versionCode: 19
+    commit: v0.0.22
+    gradle:
+      - yes
+    srclibs:
+      - Arcticons@da2fa5694ccfea800a9b88f556131a20908e95c1
+      - AndroidAppCategories@05ba4fb166ae3e5dd66ee50645ac8a6186259216
+    rm:
+      - src/main/assets/icons.bin
+    build: python3 -I tools/icons/pack.py $$Arcticons$$ src/main/assets/icons.bin
+      $$AndroidAppCategories$$
+
 AllowedAPKSigningKeys: 0e36577ffcbce6448beb9079ba7721f34cdd57dee692f9db576ee46b0c894c5c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.0.21
-CurrentVersionCode: 18
+CurrentVersion: 0.0.22
+CurrentVersionCode: 19

@@ -1,0 +1,10 @@
+- Un widget trascinato su un'altra pagina del pannello resta lì.
+- I widget seguono subito il tema chiaro o scuro.
+- Meteo: la nuova città scelta in Breezy Weather appare sulla Home.
+- La sfocatura dello sfondo resta ferma quando torni alla Home.
+- App di lavoro nei gesti, nelle cartelle e nel pulsante Ganimede.
+- Date nel formato della tua lingua.
+- «Chiama» usa il numero predefinito.
+- Niente promemoria pausa a schermo spento.
+
+Tutte le novità: CHANGELOG.md su GitHub.
